@@ -1,27 +1,29 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/authStore';
 import { BarChart as BarChartIcon, TrendingUp, TrendingDown, DollarSign } from 'lucide-react';
-import { 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  Tooltip, 
-  ResponsiveContainer, 
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
   CartesianGrid,
-  Legend
+  Legend,
 } from 'recharts';
 import api from '@/services/api';
 import { formatNPR, formatDate } from '@/utils/formatters';
 
 const Reports = () => {
   const { user } = useAuthStore();
+  const [days, setDays] = useState(30);
   const allowed = ['admin', 'manager'].includes(user?.role);
-  const { data, isLoading } = useQuery({
-    queryKey: ['profit-loss-reports'],
-    queryFn: () => api.get('/reports/profit-loss?days=30'),
+
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['profit-loss-reports', days],
+    queryFn: () => api.get(`/reports/profit-loss?days=${days}`),
     enabled: allowed,
   });
 
@@ -29,91 +31,96 @@ const Reports = () => {
 
   const summary = data?.data || {};
   const reportData = summary.dailyBreakdown || [];
-  
-  // Quick aggregates
+
   const totalRevenue = summary.totalRevenue || 0;
   const totalCost = summary.totalCOGS || 0;
   const totalProfit = summary.grossProfit || 0;
   const totalDamage = summary.damageWriteOffs || 0;
 
-  // Backend returns dailyBreakdown sorted oldest -> newest with `date` field
   const chartData = reportData.map((d) => ({
     name: formatDate(d.date || d.reportDate).split(',')[0],
-    Revenue: d.revenue,
-    Cost: d.cogs,
-    Profit: d.profit,
+    Revenue: Number(d.revenue || 0),
+    Profit: Number(d.profit || 0),
   }));
 
   return (
-    <div className="space-y-6 pb-12 h-full flex flex-col">
-      <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-medstore-border card-shadow mt-2 flex-wrap gap-3">
-        <h1 className="text-xl font-semibold text-gray-900 flex items-center">
-          <BarChartIcon className="mr-3 text-medstore-teal" size={24} />
-          Financial Reports & Analytics (Last 30 Days)
+    <div className="space-y-5 pb-10">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="flex items-center font-display text-2xl font-bold text-gray-900">
+          <BarChartIcon className="mr-2.5 text-teal-700" size={24} />
+          Financial Reports
         </h1>
+        <div className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5 text-xs font-semibold shadow-sm">
+          {[7, 30, 90].map((d) => (
+            <button
+              key={d}
+              type="button"
+              onClick={() => setDays(d)}
+              className={`rounded-md px-3 py-1.5 transition ${
+                days === d ? 'bg-teal-700 text-white' : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              {d}d
+            </button>
+          ))}
+        </div>
       </div>
 
       {isLoading ? (
-        <div className="p-8 text-center text-gray-400">Loading analytical data...</div>
+        <div className="p-10 text-center text-sm text-gray-500">Loading analytical data...</div>
+      ) : isError ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
+          Could not load report data. Please refresh to try again.
+        </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <ReportCard 
-              title="Total Revenue (30d)"
-              value={formatNPR(totalRevenue)}
-              icon={<DollarSign size={20} className="text-blue-500" />}
-              color="border-blue-500"
-            />
-            <ReportCard 
-              title="Net Profit (30d)"
-              value={formatNPR(totalProfit)}
-              icon={<TrendingUp size={20} className="text-emerald-500" />}
-              color="border-emerald-500"
-            />
-            <ReportCard 
-              title="Cost of Goods Sold"
-              value={formatNPR(totalCost)}
-              icon={<TrendingDown size={20} className="text-amber-500" />}
-              color="border-amber-500"
-            />
-            <ReportCard 
-              title="Total Damage Loss"
-              value={formatNPR(totalDamage)}
-              icon={<TrendingDown size={20} className="text-red-500" />}
-              color="border-red-500"
-            />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <ReportCard title={`Revenue (${days}d)`} value={formatNPR(totalRevenue)} icon={<DollarSign size={18} className="text-blue-600" />} bg="bg-blue-50" />
+            <ReportCard title={`Net Profit (${days}d)`} value={formatNPR(totalProfit)} icon={<TrendingUp size={18} className="text-emerald-600" />} bg="bg-emerald-50" />
+            <ReportCard title="Cost of Goods Sold" value={formatNPR(totalCost)} icon={<TrendingDown size={18} className="text-amber-600" />} bg="bg-amber-50" />
+            <ReportCard title="Damage Loss" value={formatNPR(totalDamage)} icon={<TrendingDown size={18} className="text-red-600" />} bg="bg-red-50" />
           </div>
 
-          <div className="bg-white border border-medstore-border rounded-xl card-shadow p-6 flex flex-col flex-1 min-h-[400px]">
-            <h2 className="text-base font-semibold text-gray-900 mb-6">Revenue & Profit Trends</h2>
-            <div className="flex-1 w-full min-h-[300px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} margin={{ top: 10, right: 10, left: 10, bottom: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
-                  <XAxis 
-                    dataKey="name" 
-                    axisLine={false} 
-                    tickLine={false} 
-                    tick={{ fontSize: 11, fill: '#6B7280' }} 
-                    dy={10}
-                  />
-                  <YAxis 
-                    axisLine={false} 
-                    tickLine={false} 
-                    tick={{ fontSize: 11, fill: '#6B7280' }} 
-                    tickFormatter={(value) => `Rs.${value/1000}k`}
-                  />
-                  <Tooltip 
-                    cursor={{ fill: '#F9FAFB' }} 
-                    contentStyle={{ borderRadius: '8px', border: '1px solid #E5E3DE', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                    formatter={(value) => [formatNPR(value), undefined]}
-                  />
-                  <Legend wrapperStyle={{ paddingTop: '20px' }} />
-                  <Bar dataKey="Revenue" fill="#3B82F6" radius={[4, 4, 0, 0]} maxBarSize={40} />
-                  <Bar dataKey="Profit" fill="#10B981" radius={[4, 4, 0, 0]} maxBarSize={40} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+          <div className="rounded-2xl border border-medstore-border bg-white p-5 card-shadow">
+            <h2 className="mb-4 font-display text-sm font-bold text-gray-900">
+              Revenue &amp; Profit Trends (Last {days} Days)
+            </h2>
+            {chartData.length === 0 ? (
+              <div className="flex h-[320px] flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50/60 text-center">
+                <BarChartIcon size={28} className="mb-2 text-gray-300" />
+                <p className="text-sm font-medium text-gray-700">No sales data in the last {days} days</p>
+                <p className="mt-0.5 text-xs text-gray-500">Complete a sale or select a longer range (90d) to view trends.</p>
+              </div>
+            ) : (
+              <div className="h-[340px] w-full">
+                <ResponsiveContainer width="100%" height={340}>
+                  <BarChart data={chartData} margin={{ top: 10, right: 12, left: 6, bottom: 20 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                    <XAxis
+                      dataKey="name"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 11, fill: '#6B7280' }}
+                      dy={10}
+                    />
+                    <YAxis
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 11, fill: '#6B7280' }}
+                      tickFormatter={(v) => (v >= 1000 ? `Rs.${(v / 1000).toFixed(1)}k` : `Rs.${v}`)}
+                    />
+                    <Tooltip
+                      cursor={{ fill: '#F9FAFB' }}
+                      contentStyle={{ borderRadius: '8px', border: '1px solid #DCE6E6', fontSize: '12px' }}
+                      formatter={(value) => [formatNPR(value), undefined]}
+                    />
+                    <Legend wrapperStyle={{ paddingTop: '16px' }} />
+                    <Bar dataKey="Revenue" fill="#2563EB" radius={[4, 4, 0, 0]} maxBarSize={36} />
+                    <Bar dataKey="Profit" fill="#10B981" radius={[4, 4, 0, 0]} maxBarSize={36} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
           </div>
         </>
       )}
@@ -121,16 +128,15 @@ const Reports = () => {
   );
 };
 
-function ReportCard({ title, value, icon, color }) {
+function ReportCard({ title, value, icon, bg }) {
   return (
-    <div className={`bg-white rounded-xl border border-medstore-border card-shadow p-5 relative overflow-hidden flex items-center`}>
-      <div className={`absolute left-0 top-0 bottom-0 w-1 ${color}`}></div>
-      <div className="ml-3 w-12 h-12 rounded-full bg-gray-50 flex items-center justify-center shrink-0 border border-gray-100 shadow-sm">
+    <div className="flex items-center gap-3.5 rounded-2xl border border-medstore-border bg-white p-5 card-shadow">
+      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${bg}`}>
         {icon}
       </div>
-      <div className="ml-4">
-        <h3 className="text-xs font-semibold uppercase text-gray-500 tracking-wider mb-1">{title}</h3>
-        <div className="text-xl font-bold text-gray-900">{value}</div>
+      <div className="min-w-0">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">{title}</div>
+        <div className="mt-0.5 truncate font-display text-xl font-bold tabular-nums text-gray-900">{value}</div>
       </div>
     </div>
   );

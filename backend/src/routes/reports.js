@@ -227,9 +227,10 @@ router.get('/daily', async (req, res, next) => {
 router.get('/profit-loss', async (req, res, next) => {
   try {
     const pharmacyId = req.user.pharmacyId;
+    const days = Math.min(365, Math.max(1, parseInt(req.query.days, 10) || 30));
     const from = req.query.from
       ? new Date(req.query.from)
-      : dayjs().tz('Asia/Kathmandu').subtract(30, 'day').startOf('day').toDate();
+      : dayjs().tz('Asia/Kathmandu').subtract(days - 1, 'day').startOf('day').toDate();
     const to = req.query.to
       ? new Date(req.query.to)
       : dayjs().tz('Asia/Kathmandu').endOf('day').toDate();
@@ -239,22 +240,80 @@ router.get('/profit-loss', async (req, res, next) => {
       reportDate: { $gte: from, $lte: to },
     }).sort({ reportDate: 1 });
 
-    const summary = {
-      totalRevenue: reports.reduce((s, r) => s + r.totalRevenue, 0),
-      totalCOGS: reports.reduce((s, r) => s + r.totalCOGS, 0),
-      grossProfit: reports.reduce((s, r) => s + r.grossProfit, 0),
-      totalSales: reports.reduce((s, r) => s + r.totalSales, 0),
-      itemsSold: reports.reduce((s, r) => s + r.itemsSold, 0),
-      discountsGiven: reports.reduce((s, r) => s + r.discountsGiven, 0),
-      damageWriteOffs: reports.reduce((s, r) => s + r.damageWriteOffs, 0),
-      dailyBreakdown: reports.map(r => ({
-        date: r.reportDate,
-        revenue: r.totalRevenue,
-        cogs: r.totalCOGS,
-        profit: r.grossProfit,
-        sales: r.totalSales,
-      })),
-    };
+    let summary;
+    if (reports.length > 0) {
+      summary = {
+        totalRevenue: reports.reduce((s, r) => s + r.totalRevenue, 0),
+        totalCOGS: reports.reduce((s, r) => s + r.totalCOGS, 0),
+        grossProfit: reports.reduce((s, r) => s + r.grossProfit, 0),
+        totalSales: reports.reduce((s, r) => s + r.totalSales, 0),
+        itemsSold: reports.reduce((s, r) => s + r.itemsSold, 0),
+        discountsGiven: reports.reduce((s, r) => s + r.discountsGiven, 0),
+        damageWriteOffs: reports.reduce((s, r) => s + r.damageWriteOffs, 0),
+        dailyBreakdown: reports.map((r) => ({
+          date: r.reportDate,
+          revenue: r.totalRevenue,
+          cogs: r.totalCOGS,
+          profit: r.grossProfit,
+          sales: r.totalSales,
+        })),
+      };
+    } else {
+      // Fallback: compute live breakdown from Sale + SaleItem if DailyReport hasn't been populated yet
+      const sales = await Sale.find({
+        pharmacyId,
+        saleDate: { $gte: from, $lte: to },
+        isVoided: false,
+      }).sort({ saleDate: 1 });
+      const damage = await DamageLog.find({
+        pharmacyId,
+        logDate: { $gte: from, $lte: to },
+      });
+      const saleIds = sales.map((s) => s._id);
+      const items = saleIds.length ? await SaleItem.find({ saleId: { $in: saleIds } }) : [];
+      const cogsBySale = new Map();
+      const qtyBySale = new Map();
+      for (const item of items) {
+        const key = String(item.saleId);
+        cogsBySale.set(key, (cogsBySale.get(key) || 0) + (item.purchasePriceSnapshot || 0) * item.quantity);
+        qtyBySale.set(key, (qtyBySale.get(key) || 0) + item.quantity);
+      }
+
+      const byDay = new Map();
+      let totalRevenue = 0;
+      let totalCOGS = 0;
+      let discountsGiven = 0;
+      let itemsSold = 0;
+      for (const s of sales) {
+        const dayKey = dayjs(s.saleDate).tz('Asia/Kathmandu').format('YYYY-MM-DD');
+        const cogs = cogsBySale.get(String(s._id)) || 0;
+        const qty = qtyBySale.get(String(s._id)) || 0;
+        const rev = s.totalAmount || 0;
+        const disc = s.discount || 0;
+        totalRevenue += rev;
+        totalCOGS += cogs;
+        discountsGiven += disc;
+        itemsSold += qty;
+
+        const cur = byDay.get(dayKey) || { date: dayjs.tz(dayKey, 'Asia/Kathmandu').startOf('day').toDate(), revenue: 0, cogs: 0, profit: 0, sales: 0 };
+        cur.revenue += rev;
+        cur.cogs += cogs;
+        cur.profit += rev - cogs;
+        cur.sales += 1;
+        byDay.set(dayKey, cur);
+      }
+
+      summary = {
+        totalRevenue,
+        totalCOGS,
+        grossProfit: totalRevenue - totalCOGS,
+        totalSales: sales.length,
+        itemsSold,
+        discountsGiven,
+        damageWriteOffs: damage.reduce((sum, d) => sum + (d.valueWrittenOff || 0), 0),
+        dailyBreakdown: Array.from(byDay.values()),
+      };
+    }
 
     res.json({ success: true, data: summary });
   } catch (err) {

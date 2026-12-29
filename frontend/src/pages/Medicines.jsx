@@ -358,8 +358,8 @@ const SearchableSelect = ({ label, options, value, onChange, onAddClick, placeho
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const filteredOptions = options.filter(opt => 
-    opt.name.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredOptions = options.filter((opt) =>
+    String(opt?.name || '').toLowerCase().includes(String(searchTerm || '').toLowerCase())
   );
 
   const handleSelect = (optName) => {

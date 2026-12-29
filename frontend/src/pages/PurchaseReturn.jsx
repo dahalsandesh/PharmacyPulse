@@ -52,16 +52,17 @@ const PurchaseReturn = () => {
   const returns = returnsData?.data || [];
   const batchDetail = batchDetailData?.data;
 
-  const filteredBatches = batches.filter(b => 
+  const q = searchTerm.toLowerCase();
+  const filteredBatches = batches.filter((b) =>
     b.quantity > 0 && (
-      b.batchNumber.toLowerCase().includes(searchTerm.toLowerCase()) || 
-      (b.medicineId?.name && b.medicineId.name.toLowerCase().includes(searchTerm.toLowerCase()))
+      String(b.batchNumber || '').toLowerCase().includes(q) ||
+      String(b.medicineId?.name || '').toLowerCase().includes(q)
     )
   );
 
-  const filteredReturns = returns.filter(r => 
-    r.batchId?.batchNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    r.medicineId?.name?.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredReturns = returns.filter((r) =>
+    String(r.batchId?.batchNumber || '').toLowerCase().includes(q) ||
+    String(r.medicineId?.name || '').toLowerCase().includes(q)
   );
 
   const { register, handleSubmit, reset, watch, formState: { errors } } = useForm({

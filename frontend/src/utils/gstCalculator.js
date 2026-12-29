@@ -29,7 +29,7 @@ const LIFE_SAVING_DRUGS_LIST = [
 ];
 
 export const getMedicineCategory = (medicineName, medicineCategory = null) => {
-  const name = medicineName.toLowerCase();
+  const name = String(medicineName || '').toLowerCase();
   
   // If category is explicitly provided, use it
   if (medicineCategory) {

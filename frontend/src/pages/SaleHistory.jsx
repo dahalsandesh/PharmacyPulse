@@ -22,9 +22,10 @@ const SaleHistory = () => {
 
   const sales = data?.data || [];
 
+  const q = searchTerm.toLowerCase();
   const filteredSales = sales.filter((s) =>
-    s.invoiceNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (s.customerName && s.customerName.toLowerCase().includes(searchTerm.toLowerCase())),
+    String(s.invoiceNumber || '').toLowerCase().includes(q) ||
+    String(s.customerName || '').toLowerCase().includes(q),
   );
 
   return (

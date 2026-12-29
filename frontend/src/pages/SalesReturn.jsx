@@ -49,12 +49,13 @@ const SalesReturn = () => {
   const returns = returnsData?.data || [];
   const saleDetail = saleDetailData?.data;
 
-  const filteredSales = sales.filter(s => 
-    !s.isVoided && s.invoiceNumber.toLowerCase().includes(searchTerm.toLowerCase())
+  const q = searchTerm.toLowerCase();
+  const filteredSales = sales.filter((s) =>
+    !s.isVoided && String(s.invoiceNumber || '').toLowerCase().includes(q)
   );
 
-  const filteredReturns = returns.filter(r => 
-    r.saleId?.invoiceNumber?.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredReturns = returns.filter((r) =>
+    String(r.saleId?.invoiceNumber || '').toLowerCase().includes(q)
   );
 
   // Form for returning items

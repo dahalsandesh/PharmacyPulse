@@ -186,9 +186,10 @@ const PurchaseHistory = () => {
   const batches = purchaseData?.data || [];
   const medicinesList = medicinesData?.data || [];
 
-  const filteredBatches = batches.filter(b => 
-    b.batchNumber.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    (b.medicineId?.name && b.medicineId.name.toLowerCase().includes(searchTerm.toLowerCase()))
+  const q = searchTerm.toLowerCase();
+  const filteredBatches = batches.filter((b) =>
+    String(b.batchNumber || '').toLowerCase().includes(q) ||
+    String(b.medicineId?.name || '').toLowerCase().includes(q)
   );
 
   const handleDelete = (id) => {

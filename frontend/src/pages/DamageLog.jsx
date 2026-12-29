@@ -24,9 +24,10 @@ const DamageLog = () => {
 
   const logs = data?.data || [];
 
-  const filteredLogs = logs.filter(log => 
-    log.medicineId?.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    log.batchNumber.toLowerCase().includes(searchTerm.toLowerCase())
+  const q = searchTerm.toLowerCase();
+  const filteredLogs = logs.filter((log) =>
+    String(log.medicineId?.name || '').toLowerCase().includes(q) ||
+    String(log.batchNumber || '').toLowerCase().includes(q)
   );
 
   return (

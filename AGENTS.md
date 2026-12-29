@@ -42,5 +42,5 @@ This repository hosts **PharmacyPulse**, a multi-tenant **Pharmacy Inventory, FE
 
 8. **Git & Branch Governance:**
    - All active work happens on **`develop`** (or `feature/*` / `fix/*` branched from `develop`).
-   - Merging into **`main`** requires a **Pull Request** with all CI checks green (`Backend Tests`, `Frontend Tests & Build`, `Android Mobile Tests & Build`). One human reviewer is recommended (not blocking for solo workflow).
-   - Pushing/merging to `main` automatically builds and publishes the signed Android release APK.
+   - Merging into **`master`** requires a **Pull Request** with all CI checks green (`Backend Tests`, `Frontend Tests & Build`, `Android Mobile Tests & Build`). One human reviewer is recommended (not blocking for solo workflow).
+   - Pushing/merging to `master` automatically builds and publishes the signed Android release APK.

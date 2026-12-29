@@ -19,8 +19,8 @@ Includes:
 3. **Customer *Udharo* (Khata) & Split Tenders:** Support Cash, Fonepay/NepalQR (dynamic EMVCo QR), eSewa, Khalti, Card, *Udharo* credit, and Split payments with atomic customer ledger balances and WhatsApp reminders.
 4. **Standalone Android Mobile App:** Works completely independently on mobile (POS, camera barcode scan, estimates, dynamic QR, thermal print/share, stock-in, damage write-off, *Udharo* collection, dashboard) and shares the same API with Web POS.
 5. **Automated CI & APK Publishing:**
-   - Pull requests into `develop` / `main` run **Backend Tests** (`MongoMemoryReplSet`), **Frontend Tests & Build**, and **Android Mobile Tests & Build**.
-   - Every push/merge to **`main`** builds, signs, and publishes the latest Android APK to **GitHub Releases** (`mobile-latest`).
+   - Pull requests into `develop` / `master` run **Backend Tests** (`MongoMemoryReplSet`), **Frontend Tests & Build**, and **Android Mobile Tests & Build**.
+   - Every push/merge to **`master`** builds, signs, and publishes the latest Android APK to **GitHub Releases** (`mobile-latest`).
 
 ---
 
@@ -63,5 +63,5 @@ cd mobile && ./gradlew testDebugUnitTest assembleDebug
 ## Branching & Governance
 
 - All active development happens on **`develop`** (or `feat/*` -> `develop`).
-- Merges to **`main`** go via Pull Request with CI status checks green (1 reviewer recommended, not mandatory).
+- Merges to **`master`** go via Pull Request with CI status checks green (1 reviewer recommended, not mandatory).
 - See [`AGENTS.md`](AGENTS.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), and [`docs/BRANCH_PROTECTION.md`](docs/BRANCH_PROTECTION.md).

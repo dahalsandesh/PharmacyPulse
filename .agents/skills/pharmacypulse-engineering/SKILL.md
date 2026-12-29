@@ -35,4 +35,4 @@ Do **NOT** write filler tests that merely mock the unit under test, assert hardc
 2. Check integer paisa math (`toPaisa` / `fromPaisa`) on every monetary calculation.
 3. Keep files small and focused (`routes -> service -> model`, `page -> components/pos/* -> utils/*`, `screen -> viewmodel -> data/model/util`).
 4. Update matching docs or tests when adding new API fields or screens.
-5. Work on `develop` (never commit directly to `main`).
+5. Work on `develop` (never commit directly to `master`).

@@ -2,7 +2,7 @@ name: Build & Publish Mobile APK
 
 on:
   push:
-    branches: [main]
+    branches: [master]
     tags: ['v*']
   workflow_dispatch:
 
@@ -97,7 +97,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'mobile-latest' }}
-          name: ${{ startsWith(github.ref, 'refs/tags/v') && format('PharmacyPulse {0}', github.ref_name) || 'PharmacyPulse Android (Latest from main)' }}
+          name: ${{ startsWith(github.ref, 'refs/tags/v') && format('PharmacyPulse {0}', github.ref_name) || 'PharmacyPulse Android (Latest from master)' }}
           make_latest: 'true'
           files: mobile/build-artifacts/*
           body: |

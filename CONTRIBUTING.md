@@ -15,12 +15,12 @@ Thank you for contributing to **PharmacyPulse (स्वास्थ्यSync)*
    - `test(estimates): ...`
    - `mobile(scanner): ...`
    - `docs: ...` / `chore: ...` / `ci: ...`
-3. Open a PR into `develop` first. When ready to release, open a PR from **`develop` -> `main`**.
-4. Merging into `main` requires:
+3. Open a PR into `develop` first. When ready to release, open a PR from **`develop` -> `master`**.
+4. Merging into `master` requires:
    - All automated CI checks passing (`Backend Tests`, `Frontend Tests & Build`, `Android Mobile Tests & Build`).
    - PR description template completed.
    - 1 reviewer recommended (not compulsory for solo releases).
-5. On merge/push to `main`, GitHub Actions automatically builds, signs, and publishes the latest Android APK release.
+5. On merge/push to `master`, GitHub Actions automatically builds, signs, and publishes the latest Android APK release.
 
 ## Local Setup & Verification
 

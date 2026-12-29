@@ -2,13 +2,13 @@
 
 PharmacyPulse uses a two-branch workflow:
 - **`develop`**: Active integration branch where all day-to-day features, fixes, and experiments land.
-- **`main`**: Production & release branch. Every merge/push to `main` triggers the Android APK build and GitHub Release publication.
+- **`master`**: Default production & release branch. Every merge/push to `master` triggers the Android APK build and GitHub Release publication.
 
 ## Configure Ruleset on GitHub (`Settings -> Rules -> Rulesets -> New branch ruleset`)
 
-1. **Ruleset Name:** `Protect main`
+1. **Ruleset Name:** `Protect master`
 2. **Enforcement Status:** `Active`
-3. **Target Branches:** `main`
+3. **Target Branches:** `master`
 4. **Enable Rules:**
    - [x] **Restrict deletions**
    - [x] **Block force pushes**
@@ -20,13 +20,12 @@ PharmacyPulse uses a two-branch workflow:
        - `Backend Tests`
        - `Frontend Tests & Build`
        - `Android Mobile Tests & Build`
-5. **Default Branch:** Switch GitHub's default branch from `master` to **`main`** (under `Settings -> General -> Default branch`), then protect `main` as above.
 
 ## Notes on Applying via API / CLI
-If a GitHub Personal Access Token (`repo` + `admin:repo_hook` or `administration:write` scope) is available locally, you can also configure the ruleset automatically via `gh api`:
+If a GitHub Personal Access Token (`repo` / `administration:write` scope) is available locally, you can also configure the ruleset automatically via `gh api`:
 
 ```bash
-gh api --method POST repos/dahalsandesh/pharmacyPulse/rulesets \
-  --input .github/main-ruleset.json
+gh api --method POST repos/dahalsandesh/PharmacyPulse/rulesets \
+  --input .github/master-ruleset.json
 ```
 *(No PAT was present in the environment during automated setup, so apply the ruleset once in GitHub Settings or run the command above after `gh auth login`.)*

@@ -2,7 +2,7 @@
 <!-- What changed and why? -->
 
 ## Scope & Checklist
-- **Branch:** `develop` -> `main` (or `feat/*` -> `develop`)
+- **Branch:** `develop` -> `master` (or `feat/*` -> `develop`)
 - **Areas touched:** Backend / Frontend Web POS / Android Mobile / Docs & CI
 - **Env / Secrets impact:** None (or list new variables)
 

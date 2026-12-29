@@ -147,7 +147,7 @@ export default function DynamicQrModal({
           </div>
         ) : (
           <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-            Tip: Add your {channel.label} ID / QR image in <strong>Settings & Branding</strong> so customers see your exact payment details.
+            Tip: Add your {channel.label} ID / QR image in <strong>Settings & Billing</strong> so customers see your exact payment details.
           </p>
         )}
 

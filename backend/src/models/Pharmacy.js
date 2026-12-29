@@ -64,6 +64,8 @@ const pharmacySchema = new Schema({
     enableQrPayment: { type: Boolean, default: true },
     enableBarcodeScanner: { type: Boolean, default: true },
     enableRolePreview: { type: Boolean, default: true },
+    // Off by default: only premium/white-label tenants may override platform logo/colors
+    enableWhiteLabel: { type: Boolean, default: false },
   },
   // Admin's personal simple-mode visibility preferences (subset of SuperAdmin entitlements)
   uiPreferences: {

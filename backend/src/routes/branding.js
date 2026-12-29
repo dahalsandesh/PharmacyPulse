@@ -44,7 +44,18 @@ router.put('/', authorize('admin'), async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'QR images must be PNG, JPG or WebP' });
     }
 
-    req.pharmacy.branding = { appName, logo, primary, sidebar, address, phone, pan };
+    const existingBranding = req.pharmacy.branding || {};
+    const whiteLabelEnabled = Boolean(req.pharmacy.features?.enableWhiteLabel);
+    req.pharmacy.branding = {
+      appName,
+      logo,
+      address,
+      phone,
+      pan,
+      // Only white-label tenants can override platform theme colors
+      primary: whiteLabelEnabled ? (primary || existingBranding.primary) : existingBranding.primary,
+      sidebar: whiteLabelEnabled ? (sidebar || existingBranding.sidebar) : existingBranding.sidebar,
+    };
 
     if (billingSettings && typeof billingSettings === 'object') {
       const current = req.pharmacy.billingSettings || {};

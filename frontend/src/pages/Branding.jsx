@@ -40,11 +40,18 @@ const Form = ({ initial }) => {
   const bs = { ...DEFAULT_BILLING_SETTINGS, ...(form.billingSettings || {}) };
   const ui = { ...DEFAULT_UI_PREFERENCES, ...(form.uiPreferences || {}) };
   const entitlements = form.features || {};
+  const isWhiteLabel = Boolean(form.effectiveFeatures?.whiteLabel || entitlements.enableWhiteLabel);
+  const displayBusinessName = form.businessName || form.pharmacyName || form.appName || '';
 
   const save = async (next) => {
     try {
       setSaving(true);
-      await api.put('/branding', { ...next, logo: next.logo === DEFAULTS.logo ? '' : next.logo });
+      await api.put('/branding', {
+        ...next,
+        // Save tenant business/bill name into branding.appName; keep optional receipt logo
+        appName: next.businessName !== undefined ? next.businessName : next.appName,
+        logo: next.receiptLogo !== undefined ? next.receiptLogo : (next.logo === DEFAULTS.logo ? '' : next.logo),
+      });
       await queryClient.invalidateQueries({ queryKey: ['branding'] });
       setForm(next);
       toast.success('Settings saved');
@@ -58,23 +65,54 @@ const Form = ({ initial }) => {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <div className="space-y-5 rounded-2xl border border-medstore-border bg-white p-6 card-shadow">
-        <h2 className="font-display text-base font-bold text-gray-900">Pharmacy Identity & Theme</h2>
-        <Input label="App name" maxLength={40} value={form.appName} onChange={(e) => set('appName', e.target.value)} />
+        <div>
+          <h2 className="font-display text-base font-bold text-gray-900">Business Profile (Shown on Bills)</h2>
+          <p className="mt-0.5 text-xs text-gray-500">These details appear on your printed receipts, estimates, and WhatsApp bills.</p>
+        </div>
+        <Input
+          label="Pharmacy / Business Name on Bills"
+          maxLength={40}
+          placeholder="e.g. City Care Pharmacy"
+          value={displayBusinessName}
+          onChange={(e) => set('businessName', e.target.value)}
+        />
         {[['address', 'Address on bills'], ['phone', 'Phone on bills'], ['pan', 'PAN / VAT number']].map(([key, label]) => (
           <Input key={key} label={label} value={form[key] || ''} onChange={(e) => set(key, e.target.value)} />
         ))}
-        <label className="block text-sm font-medium">
-          Logo (PNG, JPG or WebP, under 200 KB)
-          <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => readImageFile(e.target.files[0], (v) => set('logo', v))} className="mt-1 block w-full text-sm" />
-        </label>
-        <div className="grid grid-cols-2 gap-4">
-          {[['primary', 'Accent color'], ['sidebar', 'Sidebar color']].map(([key, label]) => (
-            <label key={key} className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium">
-              {label}
-              <input type="color" value={form[key]} onChange={(e) => set(key, e.target.value)} className="h-8 w-12" />
-            </label>
-          ))}
+        <div className="flex items-center justify-between gap-3">
+          <label className="block flex-1 text-sm font-medium">
+            Shop Logo for Receipts (optional, PNG/JPG/WebP &lt; 200 KB)
+            <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => readImageFile(e.target.files[0], (v) => set('receiptLogo', v))} className="mt-1 block w-full text-sm" />
+          </label>
+          {form.receiptLogo && (
+            <div className="relative shrink-0">
+              <img src={form.receiptLogo} alt="Receipt logo" className="h-12 w-12 rounded border border-gray-200 bg-white object-contain p-0.5" />
+              <button type="button" onClick={() => set('receiptLogo', '')} className="absolute -right-1.5 -top-1.5 rounded-full bg-red-600 p-0.5 text-white">
+                <X size={11} />
+              </button>
+            </div>
+          )}
         </div>
+
+        {isWhiteLabel ? (
+          <>
+            <hr className="border-gray-100" />
+            <h2 className="font-display text-base font-bold text-gray-900">White-Label App Theme</h2>
+            <p className="text-xs text-gray-500">Enabled on your plan — customize sidebar and accent colors across the app.</p>
+            <div className="grid grid-cols-2 gap-4">
+              {[['primary', 'Accent color'], ['sidebar', 'Sidebar color']].map(([key, label]) => (
+                <label key={key} className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium">
+                  {label}
+                  <input type="color" value={form[key]} onChange={(e) => set(key, e.target.value)} className="h-8 w-12" />
+                </label>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2 text-xs text-gray-500">
+            App logo & colors stay branded as <strong>स्वास्थ्यSync</strong>. Custom white-label branding is available as an Enterprise add-on via support.
+          </p>
+        )}
 
         <hr className="border-gray-100" />
         <h2 className="font-display text-base font-bold text-gray-900">Bill Display & Nepal IRD Mode</h2>
@@ -234,26 +272,22 @@ const Form = ({ initial }) => {
         </div>
 
         <div className="flex flex-wrap gap-3 pt-2">
-          <Button isLoading={saving} onClick={() => save(form)}>{t('Save branding')}</Button>
-          <Button variant="secondary" disabled={saving} onClick={() => save(DEFAULTS)}>Restore default</Button>
+          <Button isLoading={saving} onClick={() => save(form)}>{t('Save settings')}</Button>
+          {isWhiteLabel && <Button variant="secondary" disabled={saving} onClick={() => save({ ...form, primary: DEFAULTS.primary, sidebar: DEFAULTS.sidebar })}>Reset theme</Button>}
         </div>
       </div>
 
       {/* Live Preview */}
       <div className="space-y-4 lg:sticky lg:top-6 lg:self-start">
-        <div className="flex min-h-[180px] overflow-hidden rounded-2xl border border-medstore-border bg-white card-shadow" aria-label="Preview">
-          <div className="w-2/5 p-4 text-white" style={{ background: form.sidebar }}>
-            <img src={form.logo} alt="" className="mb-2 h-10 w-10 object-contain" />
-            <p className="break-words font-display font-semibold">{form.appName}</p>
-          </div>
-          <div className="flex flex-1 items-end justify-end p-4">
-            <span className="rounded-xl px-4 py-2 text-sm font-medium text-white" style={{ background: form.primary }}>New sale</span>
-          </div>
-        </div>
-
         <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-5 font-mono text-xs text-gray-800 card-shadow">
-          <div className="text-center font-bold uppercase">{form.appName}</div>
+          {form.receiptLogo && (
+            <div className="mb-1.5 flex justify-center">
+              <img src={form.receiptLogo} alt="" className="h-10 w-10 object-contain" />
+            </div>
+          )}
+          <div className="text-center font-bold uppercase">{displayBusinessName || 'Pharmacy Name'}</div>
           {form.address && <div className="text-center text-[10px] text-gray-500">{form.address}</div>}
+          {form.phone && <div className="text-center text-[10px] text-gray-500">Tel: {form.phone}</div>}
           {bs.showPanOnBill && form.pan && (
             <div className="text-center text-[10px] text-gray-600">
               {bs.vatEnabled ? 'PAN/VAT' : 'PAN'}: {form.pan}
@@ -280,6 +314,9 @@ const Form = ({ initial }) => {
               {bs.estimateDisclaimer}
             </p>
           )}
+          {!isWhiteLabel && (
+            <div className="mt-1.5 text-center text-[9px] font-semibold text-gray-400">Powered by स्वास्थ्यSync</div>
+          )}
         </div>
       </div>
     </div>
@@ -292,7 +329,7 @@ const Branding = () => {
   if (user?.role !== 'admin') return <Navigate to="/" replace />;
   return (
     <div className="space-y-6 pb-10">
-      <h1 className="font-display text-2xl font-bold">{t('Branding')} & Billing Settings</h1>
+      <h1 className="font-display text-2xl font-bold">Settings & Billing</h1>
       <Form key={JSON.stringify(brand)} initial={brand} />
     </div>
   );

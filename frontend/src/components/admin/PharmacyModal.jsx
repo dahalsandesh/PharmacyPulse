@@ -15,6 +15,7 @@ const FEATURE_LIST = [
   ['enableQrPayment', 'Dynamic Fonepay / NepalQR Payments', true],
   ['enableBarcodeScanner', 'Camera & USB Barcode Scanner', true],
   ['enableRolePreview', 'Admin ↔ Cashier View Switcher', true],
+  ['enableWhiteLabel', 'White-Label Branding (custom app logo & colors)', false],
 ];
 
 const PharmacyModal = ({ isOpen, onClose, pharmacy }) => {

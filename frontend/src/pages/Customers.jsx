@@ -116,7 +116,7 @@ export default function Customers() {
                 customers.map((c) => {
                   const rawDigits = String(c.phone || '').replace(/\D/g, '');
                   const waPhone = rawDigits.length === 10 && rawDigits.startsWith('9') ? `977${rawDigits}` : rawDigits;
-                  const remindText = `Namaste ${c.name}, gentle reminder from ${brand.appName}: your pending Udharo balance is ${formatNPR(c.udharoBalance)}. Thank you!`;
+                  const remindText = `Namaste ${c.name}, gentle reminder from ${brand.businessName || brand.appName}: your pending Udharo balance is ${formatNPR(c.udharoBalance)}. Thank you!`;
                   return (
                     <tr key={c._id} className={`border-b border-gray-50 ${c.udharoBalance > 0 ? 'bg-amber-50/30' : ''}`}>
                       <td className="px-4 py-3 font-semibold text-gray-900">{c.name}</td>

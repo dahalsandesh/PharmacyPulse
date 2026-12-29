@@ -166,6 +166,7 @@ function getPharmacyFeatures(pharmacy) {
     enableQrPayment: f.enableQrPayment !== undefined ? Boolean(f.enableQrPayment) : true,
     enableBarcodeScanner: f.enableBarcodeScanner !== undefined ? Boolean(f.enableBarcodeScanner) : true,
     enableRolePreview: f.enableRolePreview !== undefined ? Boolean(f.enableRolePreview) : true,
+    enableWhiteLabel: Boolean(f.enableWhiteLabel),
   };
   const uiPreferences = {
     showServices: ui.showServices !== undefined ? Boolean(ui.showServices) : true,
@@ -184,6 +185,7 @@ function getPharmacyFeatures(pharmacy) {
       qrPayment: features.enableQrPayment,
       barcodeScanner: features.enableBarcodeScanner,
       rolePreview: features.enableRolePreview,
+      whiteLabel: features.enableWhiteLabel,
     },
   };
 }

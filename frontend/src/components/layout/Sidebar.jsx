@@ -72,7 +72,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
     ...(showAdminMenus ? [
       { name: 'Audit & Security', path: '/audit-logs', icon: ShieldCheck },
       { name: 'Team & Roles', path: '/staff', icon: Users },
-      { name: 'Settings & Branding', path: '/branding', icon: Palette },
+      { name: 'Settings & Billing', path: '/branding', icon: Palette },
     ] : []),
   ];
 

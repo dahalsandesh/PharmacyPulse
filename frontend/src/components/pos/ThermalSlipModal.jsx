@@ -72,7 +72,12 @@ export default function ThermalSlipModal({ bill, brand, onClose }) {
           style={{ maxWidth: paperWidth === '58mm' ? '235px' : '320px' }}
         >
           <div className="border-b border-dashed border-gray-300 pb-2 text-center">
-            <div className="text-sm font-bold uppercase">{bill.pharmacy || brand?.appName || 'PharmacyPulse'}</div>
+            {brand?.receiptLogo && (
+              <div className="mb-1 flex justify-center">
+                <img src={brand.receiptLogo} alt="" className="h-9 w-9 object-contain" />
+              </div>
+            )}
+            <div className="text-sm font-bold uppercase">{bill.pharmacy || brand?.businessName || brand?.appName || 'PharmacyPulse'}</div>
             {brand?.address && <div className="text-[10px] text-gray-600">{brand.address}</div>}
             {brand?.phone && <div className="text-[10px] text-gray-600">Tel: {brand.phone}</div>}
             {showPanOnBill && <div className="text-[10px] text-gray-600">PAN{bill.vatEnabled ? '/VAT' : ''}: {brand.pan}</div>}
@@ -153,7 +158,9 @@ export default function ThermalSlipModal({ bill, brand, onClose }) {
           <div className="mt-3 border-t border-dashed border-gray-300 pt-2 text-center">
             <div className="text-[10px] text-gray-700">{bs.receiptFooter || 'Thank you for visiting!'}</div>
             <p className="mt-1.5 text-[9px] leading-snug text-gray-500">{disclaimer}</p>
-            <div className="mt-1 text-[9px] font-semibold text-gray-500">Powered by PharmacyPulse</div>
+            {!brand?.effectiveFeatures?.whiteLabel && (
+              <div className="mt-1 text-[9px] font-semibold text-gray-500">Powered by स्वास्थ्यSync</div>
+            )}
           </div>
         </div>
       </div>

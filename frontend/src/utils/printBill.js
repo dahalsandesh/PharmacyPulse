@@ -22,7 +22,7 @@ export function buildWhatsappText(bill, brand = {}) {
   const title = isEstimate
     ? `Estimate Slip #${bill.invoice || bill.estimateNumber || ''}`
     : `Tax Invoice #${bill.invoice || ''}`;
-  const shopName = bill.pharmacy || brand.appName || 'PharmacyPulse';
+  const shopName = bill.pharmacy || brand.businessName || brand.appName || 'PharmacyPulse';
   const disclaimer = bill.taxDisclaimer || getActiveDisclaimer(brand.billingSettings, bill.isEstimate);
 
   const lines = [
@@ -107,7 +107,8 @@ export function buildReceiptHtml(bill, brand = {}, paperWidth = '80mm') {
 </head>
 <body>
   <div class="center">
-    <div style="font-size:14px;font-weight:700;text-transform:uppercase">${escHtml(bill.pharmacy || brand.appName || 'PharmacyPulse')}</div>
+    ${brand.receiptLogo ? `<div style="margin-bottom:4px"><img src="${escHtml(brand.receiptLogo)}" style="max-height:36px;max-width:120px;object-fit:contain" /></div>` : ''}
+    <div style="font-size:14px;font-weight:700;text-transform:uppercase">${escHtml(bill.pharmacy || brand.businessName || brand.appName || 'PharmacyPulse')}</div>
     ${metaLines ? `<div style="font-size:10px">${metaLines}</div>` : ''}
     <div style="margin-top:4px;font-weight:700">${escHtml(docLabel)} ${docNumber ? `#${escHtml(docNumber)}` : ''}</div>
     ${billingSettings.useBsDates !== false && dual.bsFormatted ? `<div style="font-size:10px">${escHtml(dual.bsFormatted)}</div>` : ''}
@@ -128,7 +129,7 @@ export function buildReceiptHtml(bill, brand = {}, paperWidth = '80mm') {
   <div class="center">
     <div style="font-size:10px">${escHtml(billingSettings.receiptFooter || 'Thank you for visiting!')}</div>
     <p class="disclaimer">${escHtml(disclaimer)}</p>
-    <div style="font-size:9px;color:#666;margin-top:4px">Powered by PharmacyPulse</div>
+    ${brand?.effectiveFeatures?.whiteLabel ? '' : '<div style="font-size:9px;color:#666;margin-top:4px">Powered by स्वास्थ्यSync</div>'}
   </div>
 </body>
 </html>`;

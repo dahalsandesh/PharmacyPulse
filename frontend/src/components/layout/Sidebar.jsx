@@ -19,14 +19,18 @@ import {
   Palette
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { useBranding } from '@/utils/branding';
 import { BrandName } from '@/components/ui/BrandName';
 import api from '@/services/api';
 
 const Sidebar = ({ isOpen, setIsOpen }) => {
   const { user, logout } = useAuthStore();
+  const viewAsRole = useSettingsStore((s) => s.viewAsRole);
   const isAdmin = user?.role === 'superadmin';
+  const showAdminMenus = user?.role === 'admin' && viewAsRole !== 'staff';
   const brand = useBranding();
+  const ef = brand?.effectiveFeatures || {};
 
   const { data: expiringData } = useQuery({
     queryKey: ['expiringCount'],
@@ -52,9 +56,13 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
     { name: 'Sales Return', path: '/sales/return', icon: RotateCcw },
     { name: 'Purchase Return', path: '/purchases/return', icon: Undo2 },
     { name: 'Damage Log', path: '/damage', icon: AlertTriangle },
-    { name: 'Customers (Udharo)', path: '/customers', icon: Users },
-    { name: 'Reports', path: '/reports', icon: BarChart },
-    ...(user?.role === 'admin' ? [{ name: 'Staff', path: '/staff', icon: Users }, { name: 'Branding', path: '/branding', icon: Palette }] : []),
+    ...(ef.udharo !== false ? [{ name: 'Customers (Udharo)', path: '/customers', icon: Users }] : []),
+    ...(showAdminMenus && ef.services ? [{ name: 'Services', path: '/services', icon: PlusCircle }] : []),
+    ...(showAdminMenus ? [
+      { name: 'Reports', path: '/reports', icon: BarChart },
+      { name: 'Staff', path: '/staff', icon: Users },
+      { name: 'Settings & Branding', path: '/branding', icon: Palette },
+    ] : []),
   ];
 
   return (

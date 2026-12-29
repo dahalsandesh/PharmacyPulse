@@ -49,6 +49,23 @@ const pharmacySchema = new Schema({
     useBsDates: { type: Boolean, default: true },
     allowPriceOverride: { type: Boolean, default: false },
   },
+  // SuperAdmin-controlled feature entitlements (keeps UI simple/abstract per pharmacy)
+  features: {
+    enableLooseDispensing: { type: Boolean, default: true },
+    enableServices: { type: Boolean, default: false },
+    enableEstimates: { type: Boolean, default: true },
+    enableUdharo: { type: Boolean, default: true },
+    enableQrPayment: { type: Boolean, default: true },
+    enableBarcodeScanner: { type: Boolean, default: true },
+    enableRolePreview: { type: Boolean, default: true },
+  },
+  // Admin's personal simple-mode visibility preferences (subset of SuperAdmin entitlements)
+  uiPreferences: {
+    showServices: { type: Boolean, default: true },
+    showEstimates: { type: Boolean, default: true },
+    showUdharo: { type: Boolean, default: true },
+    showLooseDispensing: { type: Boolean, default: true },
+  },
   nextInvoiceSeq: { type: Number, default: 1 },
   nextEstimateSeq: { type: Number, default: 1 },
   lastExpiryCheck: { type: Date },

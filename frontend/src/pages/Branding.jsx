@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
 import api from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
-import { useBranding, DEFAULTS, DEFAULT_BILLING_SETTINGS } from '@/utils/branding';
+import { useBranding, DEFAULTS, DEFAULT_BILLING_SETTINGS, DEFAULT_UI_PREFERENCES } from '@/utils/branding';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 
@@ -19,8 +19,15 @@ const Form = ({ initial }) => {
       ...f,
       billingSettings: { ...DEFAULT_BILLING_SETTINGS, ...(f.billingSettings || {}), [key]: value },
     }));
+  const setUiPref = (key, value) =>
+    setForm((f) => ({
+      ...f,
+      uiPreferences: { ...DEFAULT_UI_PREFERENCES, ...(f.uiPreferences || {}), [key]: value },
+    }));
 
   const bs = { ...DEFAULT_BILLING_SETTINGS, ...(form.billingSettings || {}) };
+  const ui = { ...DEFAULT_UI_PREFERENCES, ...(form.uiPreferences || {}) };
+  const entitlements = form.features || {};
 
   const pickLogo = (e) => {
     const file = e.target.files[0];
@@ -127,6 +134,35 @@ const Form = ({ initial }) => {
           value={bs.qrMerchantCode}
           onChange={(e) => setBilling('qrMerchantCode', e.target.value)}
         />
+
+        <hr className="border-gray-100" />
+        <h2 className="text-base font-bold text-gray-900">Simple Mode — Visible Counter Modules</h2>
+        <p className="text-xs text-gray-500">Hide tools your counter doesn&apos;t use to keep billing simple.</p>
+        <div className="space-y-2">
+          {[
+            ['showLooseDispensing', 'enableLooseDispensing', 'Loose / Cut Tablet Buttons (+1 tab / +Strip)'],
+            ['showEstimates', 'enableEstimates', 'Estimate Billing (Save EST slips)'],
+            ['showUdharo', 'enableUdharo', 'Customers & Udharo (Khata)'],
+            ['showServices', 'enableServices', 'Clinic Services Tab (Dressing, Injection, Doctor Fee)'],
+          ].map(([prefKey, entKey, label]) => {
+            const granted = entitlements[entKey] !== false;
+            return (
+              <label key={prefKey} className={`flex items-center justify-between gap-3 rounded-lg border p-2.5 text-sm ${granted ? 'border-gray-200' : 'border-gray-100 bg-gray-50 opacity-60'}`}>
+                <div>
+                  <span className="font-medium text-gray-800">{label}</span>
+                  {!granted && <span className="ml-2 text-[10px] font-semibold text-amber-700">(Ask SuperAdmin to enable)</span>}
+                </div>
+                <input
+                  type="checkbox"
+                  disabled={!granted}
+                  checked={granted && Boolean(ui[prefKey])}
+                  onChange={(e) => setUiPref(prefKey, e.target.checked)}
+                  className="h-4 w-4 accent-teal-700"
+                />
+              </label>
+            );
+          })}
+        </div>
 
         <div className="flex flex-wrap gap-3 pt-2">
           <Button isLoading={saving} onClick={() => save(form)}>{t('Save branding')}</Button>

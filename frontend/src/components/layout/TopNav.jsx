@@ -10,10 +10,11 @@ import { formatDateTime } from '@/utils/formatters';
 
 const TopNav = ({ toggleSidebar, isSidebarOpen }) => {
   const queryClient = useQueryClient();
-  const { dateSystem, setDateSystem } = useSettingsStore();
+  const { dateSystem, setDateSystem, viewAsRole, setViewAsRole } = useSettingsStore();
   const { user } = useAuthStore();
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const notifRef = useRef(null);
+  const isPharmacyAdmin = user?.role === 'admin';
 
   const toggleDateSystem = () => {
     setDateSystem(dateSystem === 'AD' ? 'BS' : 'AD');
@@ -96,7 +97,31 @@ const TopNav = ({ toggleSidebar, isSidebarOpen }) => {
         )}
       </div>
 
-      <div className="flex items-center space-x-4">
+      <div className="flex items-center space-x-2 sm:space-x-3">
+        {isPharmacyAdmin && (
+          <div
+            className="inline-flex items-center rounded-lg border border-gray-200 bg-gray-100 p-0.5 text-[11px] font-semibold"
+            title="Switch between Admin and Cashier view"
+          >
+            {[
+              ['admin', 'Admin'],
+              ['staff', 'Cashier'],
+            ].map(([roleVal, label]) => (
+              <button
+                key={roleVal}
+                type="button"
+                onClick={() => setViewAsRole(roleVal)}
+                className={`rounded-md px-2.5 py-1 transition ${
+                  viewAsRole === roleVal
+                    ? 'bg-teal-700 text-white shadow-sm'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         <button onClick={toggleLang} className="rounded-xl border border-medstore-border px-3 py-1.5 text-sm font-medium">
           {lang === 'ne' ? 'English' : 'नेपाली'}
         </button>

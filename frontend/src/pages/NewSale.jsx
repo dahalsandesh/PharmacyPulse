@@ -43,10 +43,17 @@ const NewSale = () => {
     queryFn: () => {
       const params = new URLSearchParams({ limit: '60' });
       if (searchTerm.trim()) params.set('search', searchTerm.trim());
-      if (selectedCategory !== 'all') params.set('category', selectedCategory);
+      if (selectedCategory !== 'all' && selectedCategory !== '__services__') params.set('category', selectedCategory);
       return api.get(`/medicines?${params.toString()}`).then((res) => res.data || []);
     },
     staleTime: 30 * 1000,
+  });
+
+  const ef = brand?.effectiveFeatures || {};
+  const { data: servicesData } = useQuery({
+    queryKey: ['services'],
+    queryFn: () => api.get('/services').then((res) => res.data || []),
+    enabled: Boolean(user && ef.services),
   });
 
   const { data: categoriesData } = useQuery({
@@ -67,6 +74,7 @@ const NewSale = () => {
   });
 
   const medicines = Array.isArray(medicinesData) ? medicinesData : [];
+  const services = Array.isArray(servicesData) ? servicesData : [];
   const categories = Array.isArray(categoriesData) ? categoriesData.filter(Boolean) : [];
   const staffMembers = Array.isArray(staffData) && staffData.length > 0 ? staffData : (user ? [user] : []);
   const customers = Array.isArray(customersData) ? customersData : [];
@@ -84,9 +92,12 @@ const NewSale = () => {
         return;
       }
       addToCart({
+        itemType: 'medicine',
         medicineId: medicine._id,
         medicineName: medicine.name,
         category: medicine.category,
+        unit: medicine.unit || 'unit',
+        packSize: medicine.packSize || 1,
         taxExempt: medicine.taxExempt,
         availableStock: medicine.currentStock,
         unitPrice: medicine.sellingPrice || 0,
@@ -94,6 +105,24 @@ const NewSale = () => {
         quantity: 1,
       });
       showSuccessMessage(`${medicine.name} added`);
+    },
+    [addToCart],
+  );
+
+  const handleAddService = useCallback(
+    (service) => {
+      addToCart({
+        itemType: 'service',
+        serviceId: service._id,
+        medicineName: service.name,
+        category: service.category,
+        unit: 'service',
+        packSize: 1,
+        taxExempt: service.taxExempt,
+        unitPrice: service.price || 0,
+        quantity: 1,
+      });
+      showSuccessMessage(`${service.name} added`);
     },
     [addToCart],
   );
@@ -135,7 +164,12 @@ const NewSale = () => {
     try {
       setIsSavingEstimate(true);
       const res = await api.post('/estimates', {
-        items: cart.map((i) => ({ medicineId: i.medicineId, quantity: i.quantity })),
+        items: cart.map((i) => ({
+          itemType: i.itemType || 'medicine',
+          medicineId: i.medicineId,
+          serviceId: i.serviceId,
+          quantity: i.quantity,
+        })),
         discount: Number(discountVal) || 0,
         customerId: customerId || undefined,
       });
@@ -192,7 +226,12 @@ const NewSale = () => {
     try {
       setIsSubmitting(true);
       const res = await api.post('/sales', {
-        items: cart.map((i) => ({ medicineId: i.medicineId, quantity: i.quantity })),
+        items: cart.map((i) => ({
+          itemType: i.itemType || 'medicine',
+          medicineId: i.medicineId,
+          serviceId: i.serviceId,
+          quantity: i.quantity,
+        })),
         paymentMethod,
         discount: Number(discountVal) || 0,
         customerId: customerId || undefined,
@@ -262,14 +301,16 @@ const NewSale = () => {
             FEFO expiry-safe billing • {vatEnabled ? 'VAT Tax Invoice Mode' : 'Estimate Slip Mode (non-IRD)'}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowEstimatesModal(true)}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50"
-        >
-          <FileText size={15} className="text-teal-700" />
-          Saved Estimates
-        </button>
+        {ef.estimates !== false && (
+          <button
+            type="button"
+            onClick={() => setShowEstimatesModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50"
+          >
+            <FileText size={15} className="text-teal-700" />
+            Saved Estimates
+          </button>
+        )}
       </div>
 
       <div className="flex flex-col gap-4 lg:h-[calc(100vh-11rem)] lg:flex-row">
@@ -278,6 +319,10 @@ const NewSale = () => {
           onSearchChange={setSearchTerm}
           onScanEnter={handleScanEnter}
           onOpenCamera={() => setShowCameraModal(true)}
+          showCamera={ef.barcodeScanner !== false}
+          showServices={Boolean(ef.services)}
+          services={services}
+          onAddService={handleAddService}
           selectedCategory={selectedCategory}
           onSelectCategory={setSelectedCategory}
           categories={categories}

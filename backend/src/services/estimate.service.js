@@ -8,6 +8,7 @@ const mongoose = require('mongoose');
 const Customer = require('../models/Customer');
 const Estimate = require('../models/Estimate');
 const Medicine = require('../models/Medicine');
+const ServiceItem = require('../models/ServiceItem');
 const Pharmacy = require('../models/Pharmacy');
 const {
   computeBillTotals,
@@ -51,12 +52,33 @@ async function createEstimate({
 
   const resolvedLines = [];
   for (const item of items) {
+    if (item.itemType === 'service' || (item.serviceId && !item.medicineId)) {
+      const service = await ServiceItem.findOne({ _id: item.serviceId, pharmacyId, isActive: true });
+      if (!service) {
+        throw new BillingError('Service not found in this pharmacy', 404, 'SERVICE_NOT_FOUND');
+      }
+      resolvedLines.push({
+        itemType: 'service',
+        medicineId: null,
+        serviceId: service._id,
+        medicineName: service.name,
+        category: service.category,
+        taxExempt: service.taxExempt,
+        unit: 'service',
+        quantity: item.quantity,
+        unitPrice: Number(service.price || 0),
+      });
+      continue;
+    }
+
     const medicine = await Medicine.findOne({ _id: item.medicineId, pharmacyId });
     if (!medicine) {
       throw new BillingError('Medicine not found in this pharmacy', 404, 'MEDICINE_NOT_FOUND');
     }
     resolvedLines.push({
+      itemType: 'medicine',
       medicineId: medicine._id,
+      serviceId: null,
       medicineName: medicine.name,
       category: medicine.category,
       taxExempt: medicine.taxExempt,
@@ -86,7 +108,9 @@ async function createEstimate({
     estimateNumber,
     status: 'draft',
     items: totals.items.map((line) => ({
-      medicineId: line.medicineId,
+      itemType: line.itemType || 'medicine',
+      medicineId: line.medicineId || null,
+      serviceId: line.serviceId || null,
       medicineName: line.medicineName,
       unit: line.unit,
       quantity: line.quantity,
@@ -138,7 +162,12 @@ async function convertEstimateToSale({
 
     const result = await processSale(
       pharmacyId,
-      estimate.items.map((i) => ({ medicineId: i.medicineId, quantity: i.quantity })),
+      estimate.items.map((i) => ({
+        itemType: i.itemType || 'medicine',
+        medicineId: i.medicineId,
+        serviceId: i.serviceId,
+        quantity: i.quantity,
+      })),
       paymentMethod,
       estimate.discount,
       actorId,

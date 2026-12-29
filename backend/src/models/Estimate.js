@@ -2,7 +2,9 @@ const mongoose = require('mongoose');
 const { Schema } = mongoose;
 
 const estimateItemSchema = new Schema({
-  medicineId: { type: Schema.Types.ObjectId, ref: 'Medicine', required: true },
+  itemType: { type: String, enum: ['medicine', 'service'], default: 'medicine' },
+  medicineId: { type: Schema.Types.ObjectId, ref: 'Medicine', default: null },
+  serviceId: { type: Schema.Types.ObjectId, ref: 'ServiceItem', default: null },
   medicineName: { type: String, required: true },
   unit: { type: String, default: 'tablet' },
   quantity: { type: Number, required: true, min: 0.001 },

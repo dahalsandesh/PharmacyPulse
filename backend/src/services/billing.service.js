@@ -149,6 +149,39 @@ function getBillingSettings(pharmacy) {
   };
 }
 
+function getPharmacyFeatures(pharmacy) {
+  const f = pharmacy?.features || {};
+  const ui = pharmacy?.uiPreferences || {};
+  const features = {
+    enableLooseDispensing: f.enableLooseDispensing !== undefined ? Boolean(f.enableLooseDispensing) : true,
+    enableServices: Boolean(f.enableServices),
+    enableEstimates: f.enableEstimates !== undefined ? Boolean(f.enableEstimates) : true,
+    enableUdharo: f.enableUdharo !== undefined ? Boolean(f.enableUdharo) : true,
+    enableQrPayment: f.enableQrPayment !== undefined ? Boolean(f.enableQrPayment) : true,
+    enableBarcodeScanner: f.enableBarcodeScanner !== undefined ? Boolean(f.enableBarcodeScanner) : true,
+    enableRolePreview: f.enableRolePreview !== undefined ? Boolean(f.enableRolePreview) : true,
+  };
+  const uiPreferences = {
+    showServices: ui.showServices !== undefined ? Boolean(ui.showServices) : true,
+    showEstimates: ui.showEstimates !== undefined ? Boolean(ui.showEstimates) : true,
+    showUdharo: ui.showUdharo !== undefined ? Boolean(ui.showUdharo) : true,
+    showLooseDispensing: ui.showLooseDispensing !== undefined ? Boolean(ui.showLooseDispensing) : true,
+  };
+  return {
+    features,
+    uiPreferences,
+    effective: {
+      looseDispensing: features.enableLooseDispensing && uiPreferences.showLooseDispensing,
+      services: features.enableServices && uiPreferences.showServices,
+      estimates: features.enableEstimates && uiPreferences.showEstimates,
+      udharo: features.enableUdharo && uiPreferences.showUdharo,
+      qrPayment: features.enableQrPayment,
+      barcodeScanner: features.enableBarcodeScanner,
+      rolePreview: features.enableRolePreview,
+    },
+  };
+}
+
 module.exports = {
   DEFAULT_ESTIMATE_DISCLAIMER,
   DEFAULT_TAX_DISCLAIMER,
@@ -157,4 +190,5 @@ module.exports = {
   resolvePaymentSplit,
   formatBillNumber,
   getBillingSettings,
+  getPharmacyFeatures,
 };

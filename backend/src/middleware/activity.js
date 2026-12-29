@@ -5,6 +5,7 @@ const { extractRequestMeta } = require('../utils/requestMeta');
 
 const AREAS = {
   medicines: 'Medicine',
+  services: 'Service',
   stock: 'Stock',
   sales: 'Sale',
   estimates: 'Estimate',

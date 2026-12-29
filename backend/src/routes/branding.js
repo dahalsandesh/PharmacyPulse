@@ -1,18 +1,22 @@
 const router = require('express').Router();
 const { authenticate, authorize, checkSubscription } = require('../middleware/auth');
-const { getBillingSettings } = require('../services/billing.service');
+const { getBillingSettings, getPharmacyFeatures } = require('../services/billing.service');
 
 router.use(authenticate, checkSubscription);
 
 router.get('/', (req, res) => {
   const branding = req.pharmacy?.branding || {};
   const billingSettings = getBillingSettings(req.pharmacy);
+  const featureInfo = getPharmacyFeatures(req.pharmacy);
   res.json({
     success: true,
     data: {
       ...(branding.toObject ? branding.toObject() : branding),
       pharmacyName: req.pharmacy?.name || '',
       billingSettings,
+      features: featureInfo.features,
+      uiPreferences: featureInfo.uiPreferences,
+      effectiveFeatures: featureInfo.effective,
     },
   });
 });
@@ -28,6 +32,7 @@ router.put('/', authorize('admin'), async (req, res, next) => {
       phone = '',
       pan = '',
       billingSettings,
+      uiPreferences,
     } = req.body;
 
     if (logo && !/^data:image\/(png|jpeg|webp);base64,/.test(logo)) {
@@ -89,13 +94,27 @@ router.put('/', authorize('admin'), async (req, res, next) => {
       };
     }
 
+    if (uiPreferences && typeof uiPreferences === 'object') {
+      const currentUi = req.pharmacy.uiPreferences || {};
+      req.pharmacy.uiPreferences = {
+        showServices: uiPreferences.showServices !== undefined ? Boolean(uiPreferences.showServices) : (currentUi.showServices !== undefined ? Boolean(currentUi.showServices) : true),
+        showEstimates: uiPreferences.showEstimates !== undefined ? Boolean(uiPreferences.showEstimates) : (currentUi.showEstimates !== undefined ? Boolean(currentUi.showEstimates) : true),
+        showUdharo: uiPreferences.showUdharo !== undefined ? Boolean(uiPreferences.showUdharo) : (currentUi.showUdharo !== undefined ? Boolean(currentUi.showUdharo) : true),
+        showLooseDispensing: uiPreferences.showLooseDispensing !== undefined ? Boolean(uiPreferences.showLooseDispensing) : (currentUi.showLooseDispensing !== undefined ? Boolean(currentUi.showLooseDispensing) : true),
+      };
+    }
+
     await req.pharmacy.save();
+    const featureInfo = getPharmacyFeatures(req.pharmacy);
     res.json({
       success: true,
       data: {
         ...(req.pharmacy.branding.toObject ? req.pharmacy.branding.toObject() : req.pharmacy.branding),
         pharmacyName: req.pharmacy.name,
         billingSettings: getBillingSettings(req.pharmacy),
+        features: featureInfo.features,
+        uiPreferences: featureInfo.uiPreferences,
+        effectiveFeatures: featureInfo.effective,
       },
     });
   } catch (err) {

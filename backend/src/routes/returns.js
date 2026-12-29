@@ -48,6 +48,9 @@ router.post('/sales', async (req, res) => {
 
       const saleItem = await SaleItem.findOne({ _id: item.saleItemId, saleId: sale._id }).session(session);
       if (!saleItem) throw new Error(`Sale item not found: ${item.saleItemId}`);
+      if (saleItem.itemType === 'service' || !saleItem.batchId) {
+        throw new Error(`Cannot stock-return service charge: ${saleItem.medicineName}`);
+      }
 
       const alreadyReturned = roundQty(saleItem.returnedQty || 0);
       const maxReturnable = roundQty(saleItem.quantity - alreadyReturned);

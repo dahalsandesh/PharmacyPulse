@@ -13,6 +13,7 @@ const Batch = require('../models/Batch');
 const Customer = require('../models/Customer');
 const CustomerLedger = require('../models/CustomerLedger');
 const Medicine = require('../models/Medicine');
+const ServiceItem = require('../models/ServiceItem');
 const Pharmacy = require('../models/Pharmacy');
 const Sale = require('../models/Sale');
 const SaleItem = require('../models/SaleItem');
@@ -42,13 +43,41 @@ async function allocateSaleItems(pharmacyId, rawItems, session, allowPriceOverri
 
   // Deterministic ordering reduces lock contention between concurrent cashiers
   const ordered = [...rawItems].sort((a, b) =>
-    String(a.medicineId).localeCompare(String(b.medicineId)),
+    String(a.serviceId || a.medicineId || '').localeCompare(String(b.serviceId || b.medicineId || '')),
   );
 
   for (const item of ordered) {
     const qty = roundQty(item.quantity);
     if (!Number.isFinite(qty) || qty <= 0) {
       throw new BillingError('Item quantity must be greater than zero', 400, 'INVALID_QUANTITY');
+    }
+
+    // Non-inventory clinic/pharmacy service charge (dressing, injection, doctor fee, etc.)
+    if (item.itemType === 'service' || (item.serviceId && !item.medicineId)) {
+      const service = await ServiceItem.findOne({ _id: item.serviceId, pharmacyId, isActive: true }).session(session);
+      if (!service) {
+        throw new BillingError('Service not found in this pharmacy', 404, 'SERVICE_NOT_FOUND');
+      }
+      const unitPrice =
+        allowPriceOverride && item.unitPrice !== undefined && Number(item.unitPrice) >= 0
+          ? Number(item.unitPrice)
+          : Number(service.price || 0);
+      allocated.push({
+        pharmacyId,
+        itemType: 'service',
+        batchId: null,
+        medicineId: null,
+        serviceId: service._id,
+        medicineName: service.name,
+        category: service.category,
+        taxExempt: service.taxExempt,
+        batchNumber: 'SERVICE',
+        expiryDate: null,
+        purchasePriceSnapshot: 0,
+        quantity: qty,
+        unitPrice,
+      });
+      continue;
     }
 
     const medicine = await Medicine.findOne({ _id: item.medicineId, pharmacyId }).session(session);
@@ -226,12 +255,14 @@ async function processSale(
     const saleItemDocs = totals.items.map((line) => ({
       pharmacyId,
       saleId: sale._id,
-      batchId: line.batchId,
-      medicineId: line.medicineId,
+      itemType: line.itemType || 'medicine',
+      batchId: line.batchId || null,
+      medicineId: line.medicineId || null,
+      serviceId: line.serviceId || null,
       medicineName: line.medicineName,
       batchNumber: line.batchNumber,
       expiryDate: line.expiryDate,
-      purchasePriceSnapshot: line.purchasePriceSnapshot,
+      purchasePriceSnapshot: line.purchasePriceSnapshot || 0,
       quantity: line.quantity,
       returnedQty: 0,
       unitPrice: line.unitPrice,
@@ -277,7 +308,7 @@ async function processSale(
       session,
     );
 
-    const uniqueMedicineIds = [...new Set(items.map((i) => String(i.medicineId)))];
+    const uniqueMedicineIds = [...new Set(items.filter((i) => i.medicineId && i.itemType !== 'service').map((i) => String(i.medicineId)))];
     for (const medicineId of uniqueMedicineIds) {
       await checkAndCreateAlerts(pharmacyId, medicineId, session);
     }
@@ -304,6 +335,7 @@ async function voidSale(saleId, reason, pharmacyId, actorId = null) {
     const items = await SaleItem.find({ saleId: sale._id }).session(session);
 
     for (const item of items) {
+      if (item.itemType === 'service' || !item.batchId) continue;
       const qtyToRestore = roundQty(item.quantity - (item.returnedQty || 0));
       if (qtyToRestore <= 0) continue;
       const batch = await Batch.findOne({ _id: item.batchId, pharmacyId }).session(session);

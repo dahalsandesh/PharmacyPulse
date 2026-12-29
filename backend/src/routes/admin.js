@@ -115,7 +115,7 @@ router.post('/pharmacies', async (req, res, next) => {
 // PUT /api/admin/pharmacies/:id
 router.put('/pharmacies/:id', async (req, res, next) => {
   try {
-    const { name, address, phone, email, ownerName, subscription, isActive } = req.body;
+    const { name, address, phone, email, ownerName, subscription, isActive, features } = req.body;
     const pharmacy = await Pharmacy.findById(req.params.id);
     if (!pharmacy) {
       return res.status(404).json({ success: false, message: 'Pharmacy not found' });
@@ -133,6 +133,22 @@ router.put('/pharmacies/:id', async (req, res, next) => {
       if (subscription.startDate !== undefined) pharmacy.subscription.startDate = subscription.startDate;
       if (subscription.endDate !== undefined) pharmacy.subscription.endDate = subscription.endDate;
       if (subscription.isActive !== undefined) pharmacy.subscription.isActive = subscription.isActive;
+    }
+
+    if (features && typeof features === 'object') {
+      const allowedKeys = [
+        'enableLooseDispensing',
+        'enableServices',
+        'enableEstimates',
+        'enableUdharo',
+        'enableQrPayment',
+        'enableBarcodeScanner',
+        'enableRolePreview',
+      ];
+      pharmacy.features = pharmacy.features || {};
+      for (const k of allowedKeys) {
+        if (features[k] !== undefined) pharmacy.features[k] = Boolean(features[k]);
+      }
     }
 
     await pharmacy.save();

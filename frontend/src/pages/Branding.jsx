@@ -156,6 +156,30 @@ const Form = ({ initial }) => {
         />
 
         <hr className="border-gray-100" />
+        <div>
+          <h2 className="font-display text-base font-bold text-gray-900">Expiry Alert Rules</h2>
+          <p className="mt-0.5 text-xs text-gray-500">Choose how many days before expiry batches trigger warnings or write-off prompts.</p>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Input
+            label="Urgent Warning / Write-Off (days)"
+            type="number"
+            min="7"
+            max="180"
+            value={bs.expiryWarningDays ?? 30}
+            onChange={(e) => setBilling('expiryWarningDays', Number(e.target.value) || 30)}
+          />
+          <Input
+            label="Watch List Window (days)"
+            type="number"
+            min="15"
+            max="365"
+            value={bs.expiryLookaheadDays ?? 90}
+            onChange={(e) => setBilling('expiryLookaheadDays', Number(e.target.value) || 90)}
+          />
+        </div>
+
+        <hr className="border-gray-100" />
         <h2 className="font-display text-base font-bold text-gray-900">Payment Wallets & QR</h2>
 
         {/* eSewa */}

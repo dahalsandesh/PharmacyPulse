@@ -149,6 +149,8 @@ function getBillingSettings(pharmacy) {
     qrAutoFillRemarks: bs.qrAutoFillRemarks !== undefined ? Boolean(bs.qrAutoFillRemarks) : true,
     useBsDates: bs.useBsDates !== undefined ? Boolean(bs.useBsDates) : true,
     allowPriceOverride: Boolean(bs.allowPriceOverride),
+    expiryWarningDays: Number(bs.expiryWarningDays) || 30,
+    expiryLookaheadDays: Number(bs.expiryLookaheadDays) || 90,
     activeDisclaimer: vatEnabled
       ? DEFAULT_TAX_DISCLAIMER
       : (bs.estimateDisclaimer || DEFAULT_ESTIMATE_DISCLAIMER),

@@ -88,6 +88,7 @@ const Dashboard = () => {
 
   const expiredCount = alerts.expiry?.expired || 0;
   const soon30Count = alerts.expiry?.days30 || 0;
+  const urgentDays = alerts.expiryWarningDays || 30;
   const totalUrgentExpiry = expiredCount + soon30Count;
   const lowStockCount = alerts.lowStock || 0;
   const isAlertVisible = showAlerts && (totalUrgentExpiry > 0 || lowStockCount > 0);
@@ -129,10 +130,10 @@ const Dashboard = () => {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => navigate('/damage')}
-                className="border-red-200 bg-white text-red-700 hover:bg-red-50"
+                onClick={() => navigate('/damage?open=1')}
+                className="bg-white text-gray-700 hover:bg-gray-50"
               >
-                <ClipboardX size={15} className="mr-1.5" />
+                <ClipboardX size={15} className="mr-1.5 text-gray-500" />
                 Write Off
               </Button>
             </>
@@ -166,7 +167,7 @@ const Dashboard = () => {
               )}
               {soon30Count > 0 && (
                 <span>
-                  <strong className="font-bold">{soon30Count}</strong> expiring in 30d
+                  <strong className="font-bold">{soon30Count}</strong> expiring in {urgentDays}d
                 </span>
               )}
               {lowStockCount > 0 && (
@@ -203,13 +204,11 @@ const Dashboard = () => {
           label="Today's Sales"
           value={formatNPR(summary.revenue || 0)}
           icon={<Banknote size={18} className="text-teal-700" />}
-          iconBg="bg-teal-50"
+          iconBg="bg-teal-50/80"
           meta={
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                revenueChange >= 0
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'bg-red-50 text-red-700'
+              className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
+                revenueChange >= 0 ? 'text-emerald-700' : 'text-red-600'
               }`}
             >
               {revenueChange >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
@@ -222,16 +221,16 @@ const Dashboard = () => {
           <MetricCard
             label="Net Margin"
             value={formatNPR(summary.profit || 0)}
-            icon={<TrendingUp size={18} className="text-emerald-700" />}
-            iconBg="bg-emerald-50"
+            icon={<TrendingUp size={18} className="text-gray-600" />}
+            iconBg="bg-gray-100"
             meta={
               <span
-                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                className={`inline-flex items-center text-[11px] font-semibold tabular-nums ${
                   marginPct >= 15
-                    ? 'bg-emerald-50 text-emerald-700'
+                    ? 'text-emerald-700'
                     : marginPct > 0
-                      ? 'bg-amber-50 text-amber-700'
-                      : 'bg-gray-100 text-gray-600'
+                      ? 'text-amber-700'
+                      : 'text-gray-500'
                 }`}
               >
                 {marginPct}% gross margin
@@ -242,8 +241,8 @@ const Dashboard = () => {
           <MetricCard
             label="Bills Issued"
             value={summary.salesCount || 0}
-            icon={<Receipt size={18} className="text-emerald-700" />}
-            iconBg="bg-emerald-50"
+            icon={<Receipt size={18} className="text-gray-600" />}
+            iconBg="bg-gray-100"
             meta={<span className="text-xs text-gray-500">Completed today</span>}
           />
         )}
@@ -251,8 +250,8 @@ const Dashboard = () => {
         <MetricCard
           label="Units Sold"
           value={summary.itemsSold || 0}
-          icon={<Package size={18} className="text-blue-700" />}
-          iconBg="bg-blue-50"
+          icon={<Package size={18} className="text-gray-600" />}
+          iconBg="bg-gray-100"
           meta={
             <span className="text-xs font-medium text-gray-500 tabular-nums">
               Across {summary.salesCount || 0} bill{summary.salesCount === 1 ? '' : 's'}
@@ -316,14 +315,26 @@ const Dashboard = () => {
                           <Badge color={status.color}>{status.label}</Badge>
                         </td>
                         <td className="px-5 py-2.5 text-right">
-                          <Button
-                            variant={isUrgent ? 'danger' : 'ghostTeal'}
-                            size="sm"
-                            onClick={() => navigate(isUrgent ? '/damage' : '/medicines?filter=expiring')}
-                            className="h-7 px-2.5 text-[11px]"
-                          >
-                            {isUrgent ? 'Write Off' : 'View'}
-                          </Button>
+                          {isUrgent ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const medId = batch.medicineId?._id || batch.medicineId || '';
+                                navigate(`/damage?medicineId=${encodeURIComponent(medId)}&batchId=${encodeURIComponent(batch._id)}`);
+                              }}
+                              className="inline-flex items-center rounded-md border border-red-200 bg-white px-2 py-1 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 whitespace-nowrap"
+                            >
+                              Write Off
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => navigate('/medicines?filter=expiring')}
+                              className="inline-flex items-center rounded-md px-2 py-1 text-[11px] font-semibold text-teal-700 transition hover:bg-teal-50"
+                            >
+                              View
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );
@@ -445,20 +456,20 @@ const Dashboard = () => {
                     {formatNPR(sale.totalAmount)}
                   </td>
                   <td className="px-4 py-2.5 text-center">
-                    <Badge
-                      color={
-                        sale.paymentMethod === 'cash' || sale.paymentMethod === 'esewa'
-                          ? 'green'
-                          : sale.paymentMethod === 'khalti'
-                            ? 'purple'
-                            : sale.paymentMethod === 'qr'
-                              ? 'blue'
-                              : 'gray'
-                      }
-                      className="px-2 py-0.5 text-[10px] uppercase tracking-wider"
-                    >
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-gray-700">
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          sale.paymentMethod === 'cash' || sale.paymentMethod === 'esewa'
+                            ? 'bg-emerald-500'
+                            : sale.paymentMethod === 'khalti'
+                              ? 'bg-purple-500'
+                              : sale.paymentMethod === 'qr'
+                                ? 'bg-blue-500'
+                                : 'bg-gray-400'
+                        }`}
+                      />
                       {sale.paymentMethod}
-                    </Badge>
+                    </span>
                   </td>
                   <td className="px-5 py-2.5 text-right">
                     <button

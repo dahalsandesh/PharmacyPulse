@@ -1,6 +1,7 @@
 import { TableView } from '@/components/ui/TableView';
 import { t } from '@/utils/i18n';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Plus, Search, Check, Save } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -23,8 +24,28 @@ const REASON_OPTIONS = [
 const REASON_LABELS = Object.fromEntries(REASON_OPTIONS.map((r) => [r.value, r.label]));
 
 const DamageLog = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [preselect, setPreselect] = useState({ medicineId: '', batchId: '' });
+
+  useEffect(() => {
+    const medId = searchParams.get('medicineId') || '';
+    const batchId = searchParams.get('batchId') || '';
+    const shouldOpen = searchParams.get('open') === '1';
+    if (medId || batchId || shouldOpen) {
+      setPreselect({ medicineId: medId, batchId });
+      setIsAddModalOpen(true);
+    }
+  }, [searchParams]);
+
+  const closeModal = () => {
+    setIsAddModalOpen(false);
+    setPreselect({ medicineId: '', batchId: '' });
+    if (searchParams.toString()) {
+      setSearchParams({}, { replace: true });
+    }
+  };
 
   const { data, isLoading } = useQuery({
     queryKey: ['damageLogs'],
@@ -132,23 +153,28 @@ const DamageLog = () => {
       {/* RECORD DAMAGE MODAL */}
       <Modal
         isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
+        onClose={closeModal}
         title="Record Stock Damage / Expiry"
         maxWidth="max-w-lg"
       >
-        <AddDamageForm onSuccess={() => setIsAddModalOpen(false)} />
+        <AddDamageForm
+          key={`${preselect.medicineId}-${preselect.batchId}`}
+          initialMedicineId={preselect.medicineId}
+          initialBatchId={preselect.batchId}
+          onSuccess={closeModal}
+        />
       </Modal>
     </div>
   );
 };
 
-const AddDamageForm = ({ onSuccess }) => {
+const AddDamageForm = ({ initialMedicineId = '', initialBatchId = '', onSuccess }) => {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedMed, setSelectedMed] = useState(null);
+  const [selectedMed, setSelectedMed] = useState(initialMedicineId ? { _id: initialMedicineId, name: 'Loading...' } : null);
   const [selectedBatch, setSelectedBatch] = useState(null);
 
-  const { register, handleSubmit, formState: { errors } } = useForm({
+  const { register, handleSubmit, setValue, formState: { errors } } = useForm({
     defaultValues: { reason: 'damaged', quantity: 1, notes: '' },
   });
 
@@ -158,6 +184,7 @@ const AddDamageForm = ({ onSuccess }) => {
       const q = encodeURIComponent(searchTerm || '');
       return api.get(`/medicines?search=${q}&limit=15`).then((res) => res.data || []);
     },
+    enabled: !selectedMed,
   });
 
   const { data: medDetail, isLoading: isLoadingBatches } = useQuery({
@@ -165,6 +192,23 @@ const AddDamageForm = ({ onSuccess }) => {
     queryFn: () => api.get(`/medicines/${selectedMed._id}`).then((res) => res.data),
     enabled: !!selectedMed?._id,
   });
+
+  // Hydrate preselected medicine name & exact batch when coming from Dashboard "Write Off"
+  useEffect(() => {
+    if (!medDetail) return;
+    if (selectedMed?._id === medDetail._id && selectedMed.name !== medDetail.name) {
+      setSelectedMed(medDetail);
+    }
+    if (initialBatchId && !selectedBatch) {
+      const match = (medDetail.activeBatches || []).find((b) => String(b._id) === String(initialBatchId));
+      if (match) {
+        setSelectedBatch(match);
+        const isExp = match.expiryDate && new Date(match.expiryDate) < new Date();
+        setValue('reason', isExp ? 'expired' : 'damaged');
+        setValue('quantity', match.quantity || 1);
+      }
+    }
+  }, [medDetail, initialBatchId, selectedBatch, selectedMed, setValue]);
 
   const mutation = useMutation({
     mutationFn: (payload) => api.post('/damage', payload),

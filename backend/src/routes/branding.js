@@ -125,6 +125,17 @@ router.put('/', authorize('admin'), async (req, res, next) => {
           billingSettings.allowPriceOverride !== undefined
             ? Boolean(billingSettings.allowPriceOverride)
             : Boolean(current.allowPriceOverride),
+        expiryWarningDays: Math.min(
+          180,
+          Math.max(7, parseInt(billingSettings.expiryWarningDays ?? current.expiryWarningDays ?? 30, 10) || 30),
+        ),
+        expiryLookaheadDays: Math.min(
+          365,
+          Math.max(
+            Math.min(180, Math.max(7, parseInt(billingSettings.expiryWarningDays ?? current.expiryWarningDays ?? 30, 10) || 30)),
+            parseInt(billingSettings.expiryLookaheadDays ?? current.expiryLookaheadDays ?? 90, 10) || 90,
+          ),
+        ),
       };
     }
 

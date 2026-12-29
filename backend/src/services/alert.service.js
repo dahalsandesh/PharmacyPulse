@@ -8,7 +8,7 @@ const Batch = require('../models/Batch');
 const Medicine = require('../models/Medicine');
 const { getStockStatus } = require('./stockLevel.service');
 
-async function getExpiringBatches(pharmacyId, days = 90) {
+async function getExpiringBatches(pharmacyId, days = 90, urgentDays = 30) {
   const today = dayjs().tz('Asia/Kathmandu').startOf('day').toDate();
   const futureDate = dayjs().tz('Asia/Kathmandu').add(days, 'day').toDate();
 
@@ -21,13 +21,13 @@ async function getExpiringBatches(pharmacyId, days = 90) {
     .populate('medicineId', 'name genericName unit')
     .sort({ expiryDate: 1 });
 
-  return batches.map(b => {
+  return batches.map((b) => {
     const daysLeft = dayjs(b.expiryDate).diff(dayjs(today), 'day');
     let expiryStatus;
     if (daysLeft < 0) expiryStatus = { status: 'expired', label: 'Expired', color: 'red', urgent: true };
-    else if (daysLeft <= 30) expiryStatus = { status: 'expiring_30', label: `${daysLeft}d`, color: 'red', urgent: true };
-    else if (daysLeft <= 60) expiryStatus = { status: 'expiring_60', label: `${daysLeft}d`, color: 'amber', urgent: false };
-    else if (daysLeft <= 90) expiryStatus = { status: 'expiring_90', label: `${daysLeft}d`, color: 'yellow', urgent: false };
+    else if (daysLeft <= urgentDays) expiryStatus = { status: 'expiring_30', label: `${daysLeft}d`, color: 'red', urgent: true };
+    else if (daysLeft <= Math.max(urgentDays + 30, 60)) expiryStatus = { status: 'expiring_60', label: `${daysLeft}d`, color: 'amber', urgent: false };
+    else if (daysLeft <= days) expiryStatus = { status: 'expiring_90', label: `${daysLeft}d`, color: 'yellow', urgent: false };
     else expiryStatus = { status: 'safe', label: 'Safe', color: 'green', urgent: false };
 
     return {

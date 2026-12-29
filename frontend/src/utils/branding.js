@@ -22,6 +22,8 @@ export const DEFAULT_BILLING_SETTINGS = {
   qrAutoFillRemarks: true,
   useBsDates: true,
   allowPriceOverride: false,
+  expiryWarningDays: 30,
+  expiryLookaheadDays: 90,
 };
 
 export const DEFAULT_FEATURES = {

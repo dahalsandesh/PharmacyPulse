@@ -54,6 +54,9 @@ const pharmacySchema = new Schema({
     qrAutoFillRemarks: { type: Boolean, default: true },
     useBsDates: { type: Boolean, default: true },
     allowPriceOverride: { type: Boolean, default: false },
+    // Pharmacy-controlled expiry alert windows (days before expiry)
+    expiryWarningDays: { type: Number, default: 30, min: 7, max: 180 },
+    expiryLookaheadDays: { type: Number, default: 90, min: 15, max: 365 },
   },
   // SuperAdmin-controlled feature entitlements (keeps UI simple/abstract per pharmacy)
   features: {

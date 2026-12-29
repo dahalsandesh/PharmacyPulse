@@ -65,8 +65,10 @@ router.get('/dashboard', async (req, res, next) => {
     });
     const damageValue = todayDamage.reduce((sum, d) => sum + d.valueWrittenOff, 0);
 
-    // Alerts
-    const expiringBatches = await getExpiringBatches(pharmacyId, 90);
+    // Alerts — use pharmacy-configured expiry warning & lookahead windows
+    const urgentDays = Number(req.pharmacy?.billingSettings?.expiryWarningDays) || 30;
+    const lookaheadDays = Number(req.pharmacy?.billingSettings?.expiryLookaheadDays) || 90;
+    const expiringBatches = await getExpiringBatches(pharmacyId, lookaheadDays, urgentDays);
     const lowStockMedicines = await getLowStockMedicines(pharmacyId);
 
     const expiryCounts = {
@@ -176,6 +178,8 @@ router.get('/dashboard', async (req, res, next) => {
         },
         alerts: {
           expiry: expiryCounts,
+          expiryWarningDays: urgentDays,
+          expiryLookaheadDays: lookaheadDays,
           lowStock: lowStockMedicines.length,
           expiringBatches: expiringBatches.slice(0, 10),
           lowStockMedicines: lowStockMedicines.slice(0, 10),

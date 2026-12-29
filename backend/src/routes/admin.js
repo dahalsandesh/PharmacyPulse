@@ -2,7 +2,8 @@ const express = require('express');
 const router = express.Router();
 const User = require('../models/User');
 const Pharmacy = require('../models/Pharmacy');
-const { authenticate, authorize } = require('../middleware/auth');
+const ActivityLog = require('../models/ActivityLog');
+const { authenticate, authorize, generateToken } = require('../middleware/auth');
 
 // All admin routes require superadmin
 router.use(authenticate, authorize('superadmin'));
@@ -168,6 +169,74 @@ router.put('/users/:id', async (req, res, next) => {
 
     await user.save();
     res.json({ success: true, data: user });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/admin/pharmacies/:id/impersonate — Audited 2h support session as tenant admin (or specific userId)
+router.post('/pharmacies/:id/impersonate', async (req, res, next) => {
+  try {
+    const pharmacy = await Pharmacy.findById(req.params.id);
+    if (!pharmacy) {
+      return res.status(404).json({ success: false, message: 'Pharmacy not found' });
+    }
+
+    let targetUser = null;
+    if (req.body?.userId) {
+      targetUser = await User.findOne({
+        _id: req.body.userId,
+        pharmacyId: pharmacy._id,
+        role: { $ne: 'superadmin' },
+      }).populate('pharmacyId', 'name');
+    } else {
+      targetUser =
+        (await User.findOne({ pharmacyId: pharmacy._id, role: 'admin', isActive: true }).populate('pharmacyId', 'name')) ||
+        (await User.findOne({ pharmacyId: pharmacy._id, role: { $ne: 'superadmin' }, isActive: true }).populate('pharmacyId', 'name'));
+    }
+
+    if (!targetUser) {
+      return res.status(404).json({
+        success: false,
+        message: 'No active admin or staff user found in this pharmacy. Create one first.',
+      });
+    }
+
+    const token = generateToken(
+      targetUser._id,
+      { isImpersonation: true, impersonatedBy: req.user._id },
+      '2h',
+    );
+
+    await ActivityLog.create({
+      pharmacyId: pharmacy._id,
+      userName: req.user.name,
+      action: 'Support impersonation started',
+      details: `Platform support (${req.user.email}) logged in as ${targetUser.name} (${targetUser.email}, ${targetUser.role})`,
+    }).catch((err) => console.error('Impersonation audit log failed:', err.message));
+
+    res.json({
+      success: true,
+      data: {
+        token,
+        expiresIn: '2h',
+        impersonation: true,
+        user: {
+          _id: targetUser._id,
+          name: targetUser.name,
+          email: targetUser.email,
+          role: targetUser.role,
+          pharmacyId: targetUser.pharmacyId,
+          isActive: targetUser.isActive,
+          isImpersonation: true,
+          impersonatedBy: {
+            _id: req.user._id,
+            name: req.user.name,
+            email: req.user.email,
+          },
+        },
+      },
+    });
   } catch (err) {
     next(err);
   }

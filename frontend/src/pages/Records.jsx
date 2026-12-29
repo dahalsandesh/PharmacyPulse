@@ -1,9 +1,10 @@
 import { TableView } from '@/components/ui/TableView';
 import { t } from '@/utils/i18n';
 import React, { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
+import { LogIn } from 'lucide-react';
 import api from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
 import { Input } from '@/components/ui/Input';
@@ -26,11 +27,29 @@ const HEADINGS = { name: 'Name', email: 'Email', role: 'Role', pharmacyId: 'Phar
 
 const Records = ({ type }) => {
   const { title, one, url, roles, fields, columns, reset, edit } = CONFIG[type];
-  const { user } = useAuthStore();
+  const navigate = useNavigate();
+  const { user, startImpersonation } = useAuthStore();
   const allowed = roles.includes(user?.role);
   const queryClient = useQueryClient();
   const [form, setForm] = useState(null); // { mode, id, values }
   const [saving, setSaving] = useState(false);
+
+  const handleLoginAsUser = async (row) => {
+    const pharmacyId = row.pharmacyId?._id || row.pharmacyId;
+    if (!pharmacyId) return toast.error('User has no pharmacy assigned');
+    try {
+      setSaving(true);
+      const res = await api.post(`/admin/pharmacies/${pharmacyId}/impersonate`, { userId: row._id });
+      startImpersonation(res.data.user, res.data.token);
+      queryClient.clear();
+      toast.success(`Support view: ${res.data.user.name}`);
+      navigate('/', { replace: true });
+    } catch (err) {
+      toast.error(err.message || 'Could not impersonate user');
+    } finally {
+      setSaving(false);
+    }
+  };
   const list = useQuery({ queryKey: [type], queryFn: () => api.get(url), enabled: allowed });
   const pharmacies = useQuery({ queryKey: ['adminPharmacies'], queryFn: () => api.get('/admin/pharmacies'), enabled: type === 'users' && allowed });
 
@@ -75,6 +94,11 @@ const Records = ({ type }) => {
                 {columns.map((c) => <td key={c} className="px-4 py-3">{c === 'pharmacyId' ? row[c]?.name || '-' : row[c] || '-'}</td>)}
                 <td className="px-4 py-3">{row.isActive ? 'Active' : 'Inactive'}</td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">
+                  {type === 'users' && row.role !== 'superadmin' && row.isActive && row.pharmacyId && (
+                    <Button size="sm" variant="outline" disabled={saving} onClick={() => handleLoginAsUser(row)} className="mr-1">
+                      <LogIn size={13} className="mr-1" /> Login as
+                    </Button>
+                  )}
                   {edit && <Button size="sm" variant="ghost" onClick={() => setForm({ mode: 'edit', id: row._id, values: Object.fromEntries(fields.map((f) => [f.key, row[f.key] || ''])) })}>{t('Edit')}</Button>}
                   {reset && <Button size="sm" variant="ghost" onClick={() => setForm({ mode: 'reset', id: row._id, values: {} })}>Reset password</Button>}
                   {row._id !== user._id && (

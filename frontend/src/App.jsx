@@ -6,6 +6,7 @@ import Layout from '@/components/layout/Layout';
 // Pages
 import Dashboard from '@/pages/Dashboard';
 import Login from '@/pages/Login';
+import SuperAdminLogin from '@/pages/SuperAdminLogin';
 import Medicines from '@/pages/Medicines';
 import NewSale from '@/pages/NewSale';
 import AdminPharmacies from '@/pages/AdminPharmacies';
@@ -36,6 +37,7 @@ function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/platform-console" element={<SuperAdminLogin />} />
           <Route path="/" element={<Layout />}>
             <Route index element={<Dashboard />} />
             {/* Pharmacy Staff Routes */}

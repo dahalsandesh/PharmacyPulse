@@ -23,6 +23,8 @@ const authenticate = async (req, res, next) => {
     }
 
     req.user = user;
+    req.isImpersonation = Boolean(decoded.isImpersonation);
+    req.impersonatedBy = decoded.impersonatedBy || null;
     next();
   } catch (err) {
     if (err.name === 'JsonWebTokenError' || err.name === 'TokenExpiredError') {
@@ -52,18 +54,21 @@ const checkSubscription = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Pharmacy not found' });
     }
 
-    if (!pharmacy.isActive || !pharmacy.subscription.isActive) {
-      return res.status(403).json({
-        success: false,
-        message: 'Pharmacy subscription is inactive. Contact administrator.',
-      });
-    }
+    // Allow superadmin support impersonation even if a pharmacy is suspended so issues can be debugged
+    if (!req.isImpersonation) {
+      if (!pharmacy.isActive || !pharmacy.subscription.isActive) {
+        return res.status(403).json({
+          success: false,
+          message: 'Pharmacy subscription is inactive. Contact administrator.',
+        });
+      }
 
-    if (pharmacy.subscription.endDate && new Date(pharmacy.subscription.endDate) < new Date()) {
-      return res.status(403).json({
-        success: false,
-        message: 'Pharmacy subscription has expired. Contact administrator.',
-      });
+      if (pharmacy.subscription.endDate && new Date(pharmacy.subscription.endDate) < new Date()) {
+        return res.status(403).json({
+          success: false,
+          message: 'Pharmacy subscription has expired. Contact administrator.',
+        });
+      }
     }
 
     req.pharmacy = pharmacy;
@@ -73,7 +78,7 @@ const checkSubscription = async (req, res, next) => {
   }
 };
 
-const generateToken = (userId) =>
-  jwt.sign({ userId }, getEnv().jwtSecret, { expiresIn: '7d' });
+const generateToken = (userId, extraClaims = {}, expiresIn = '7d') =>
+  jwt.sign({ userId, ...extraClaims }, getEnv().jwtSecret, { expiresIn });
 
 module.exports = { authenticate, authorize, checkSubscription, generateToken };

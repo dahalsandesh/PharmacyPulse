@@ -1,19 +1,39 @@
 import { TableView } from '@/components/ui/TableView';
 import { t } from '@/utils/i18n';
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
-import { Building2, Plus, Edit, ShieldX, ShieldCheck } from 'lucide-react';
+import { Building2, Plus, Edit, ShieldX, ShieldCheck, LogIn } from 'lucide-react';
 import api from '@/services/api';
+import { useAuthStore } from '@/stores/authStore';
 import { formatDate } from '@/utils/formatters';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import PharmacyModal from '@/components/admin/PharmacyModal';
 
 const AdminPharmacies = () => {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const startImpersonation = useAuthStore((s) => s.startImpersonation);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPharmacy, setEditingPharmacy] = useState(null);
+  const [impersonatingId, setImpersonatingId] = useState('');
+
+  const handleLoginAsAdmin = async (pharmacy) => {
+    try {
+      setImpersonatingId(pharmacy._id);
+      const res = await api.post(`/admin/pharmacies/${pharmacy._id}/impersonate`);
+      startImpersonation(res.data.user, res.data.token);
+      queryClient.clear();
+      toast.success(`Support view: ${res.data.user.name} (${pharmacy.name})`);
+      navigate('/', { replace: true });
+    } catch (err) {
+      toast.error(err.message || 'Could not sign in as tenant admin');
+    } finally {
+      setImpersonatingId('');
+    }
+  };
 
   const { data, isLoading } = useQuery({
     queryKey: ['adminPharmacies'],
@@ -108,6 +128,15 @@ const AdminPharmacies = () => {
                     </td>
                     <td className="py-4 px-6 text-right">
                       <div className="flex justify-end space-x-2">
+                         <Button
+                           size="sm"
+                           className="h-8"
+                           isLoading={impersonatingId === pharmacy._id}
+                           onClick={() => handleLoginAsAdmin(pharmacy)}
+                         >
+                           <LogIn size={14} className="mr-1" />
+                           Login as Admin
+                         </Button>
                          <Button 
                            variant="secondary" 
                            size="sm" 

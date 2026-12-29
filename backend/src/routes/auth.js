@@ -3,8 +3,7 @@ const router = express.Router();
 const User = require('../models/User');
 const { authenticate, generateToken } = require('../middleware/auth');
 
-// POST /api/auth/login
-router.post('/login', async (req, res, next) => {
+async function handlePortalLogin(req, res, next, { onlySuperadmin = false } = {}) {
   try {
     const { email, password } = req.body;
 
@@ -12,8 +11,17 @@ router.post('/login', async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Email and password required' });
     }
 
-    const user = await User.findOne({ email: String(email).trim().toLowerCase() }).populate('pharmacyId', 'name');
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail }).populate('pharmacyId', 'name');
     if (!user) {
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
+    }
+
+    // Keep superadmin hidden from the public pharmacy login portal
+    if (onlySuperadmin && user.role !== 'superadmin') {
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
+    }
+    if (!onlySuperadmin && user.role === 'superadmin') {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
@@ -45,16 +53,36 @@ router.post('/login', async (req, res, next) => {
   } catch (err) {
     next(err);
   }
-});
+}
+
+// POST /api/auth/login — Public pharmacy admin & staff portal (hides superadmin)
+router.post('/login', (req, res, next) => handlePortalLogin(req, res, next, { onlySuperadmin: false }));
+
+// POST /api/auth/console-login — Discreet platform superadmin login endpoint
+router.post('/console-login', (req, res, next) => handlePortalLogin(req, res, next, { onlySuperadmin: true }));
 
 // GET /api/auth/me
 router.get('/me', authenticate, async (req, res) => {
-  res.json({ success: true, data: req.user });
+  res.json({
+    success: true,
+    data: {
+      ...(req.user.toJSON ? req.user.toJSON() : req.user),
+      isImpersonation: Boolean(req.isImpersonation),
+      impersonatedBy: req.impersonatedBy || null,
+    },
+  });
 });
 
 // PUT /api/auth/change-password
 router.put('/change-password', authenticate, async (req, res, next) => {
   try {
+    if (req.isImpersonation) {
+      return res.status(403).json({
+        success: false,
+        message: 'Cannot change user password during support impersonation',
+      });
+    }
+
     const { currentPassword, newPassword } = req.body;
 
     if (!currentPassword || !newPassword) {
@@ -87,9 +115,10 @@ router.get('/pharmacy/users', authenticate, async (req, res, next) => {
     if (!req.user.pharmacyId) {
       return res.status(400).json({ success: false, message: 'User not associated with a pharmacy' });
     }
-    const users = await User.find({ 
+    const users = await User.find({
       pharmacyId: req.user.pharmacyId,
-      isActive: true 
+      isActive: true,
+      role: { $ne: 'superadmin' },
     }).select('name role');
     res.json({ success: true, data: users });
   } catch (err) {

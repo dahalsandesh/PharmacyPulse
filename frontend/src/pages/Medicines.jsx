@@ -1,3 +1,5 @@
+import { TableView } from '@/components/ui/TableView';
+import { t } from '@/utils/i18n';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search, Filter, Edit2, Trash2, PackagePlus, MoreVertical, Save, AlertCircle, Settings, Image as ImageIcon, Building2, ChevronDown } from 'lucide-react';
@@ -28,6 +30,7 @@ const Medicines = () => {
       const params = new URLSearchParams();
       if (filter !== 'all') params.append('stockStatus', filter);
       if (searchTerm) params.append('search', searchTerm);
+      params.set('limit', '1000');
       return api.get(`/medicines?${params.toString()}`);
     },
   });
@@ -74,7 +77,7 @@ const Medicines = () => {
   return (
     <div className="space-y-6 pb-12">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-medstore-text-main">Medicines</h1>
+        <h1 className="text-2xl font-bold text-medstore-text-main">{t('Medicines')}</h1>
         <div className="flex space-x-3">
           <Button variant="secondary" onClick={() => setActiveModal('catalog')}>
             <Settings size={18} className="mr-2" />
@@ -82,7 +85,7 @@ const Medicines = () => {
           </Button>
           <Button className="shrink-0" onClick={() => setActiveModal('add')}>
             <Plus size={18} className="mr-2" />
-            Add Medicine
+            {t('Add Medicine')}
           </Button>
         </div>
       </div>
@@ -119,16 +122,17 @@ const Medicines = () => {
 
       <div className="bg-white rounded-xl border border-medstore-border card-shadow overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
+          <TableView>
+<table className="w-full text-left border-collapse text-sm">
             <thead>
                 <tr className="bg-gray-50/50 border-b border-gray-100 text-gray-500 font-medium tracking-wide">
                   <th className="py-4 px-6">Medicine</th>
                   <th className="py-4 px-4 text-center">In Stock</th>
                   <th className="py-4 px-4 text-center text-medstore-teal">Selling Price</th>
                   <th className="py-4 px-4">Category / Type</th>
-                  <th className="py-4 px-4 text-center">Status</th>
+                  <th className="py-4 px-4 text-center">{t('Status')}</th>
                   <th className="py-4 px-4">Nearest Expiry</th>
-                  <th className="py-4 px-4 text-right">Actions</th>
+                  <th className="py-4 px-4 text-right">{t('Actions')}</th>
                 </tr>
             </thead>
             <tbody>
@@ -232,6 +236,7 @@ const Medicines = () => {
               )}
             </tbody>
           </table>
+</TableView>
         </div>
       </div>
 
@@ -276,7 +281,7 @@ const Medicines = () => {
           <h3 className="text-lg font-bold mb-2">Are you sure?</h3>
           <p className="text-gray-500 mb-6">This will permanently remove <span className="font-bold">{selectedMed?.name}</span> and all its batches from the system.</p>
           <div className="flex space-x-3">
-            <Button variant="outline" fullWidth onClick={() => setActiveModal(null)}>Cancel</Button>
+            <Button variant="outline" fullWidth onClick={() => setActiveModal(null)}>{t('Cancel')}</Button>
             <Button variant="danger" fullWidth onClick={() => deleteMutation.mutate(selectedMed._id)} isLoading={deleteMutation.isPending}>Delete</Button>
           </div>
         </div>
@@ -405,6 +410,7 @@ const MedicineForm = ({ medicine, onSuccess, isEdit, catalogData, onOpenCatalog 
   const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm({
     defaultValues: isEdit ? {
       name: medicine.name,
+      barcode: medicine.barcode || '',
       category: medicine.category,
       type: medicine.type || 'tablet',
       manufacturer: medicine.manufacturer,
@@ -415,6 +421,7 @@ const MedicineForm = ({ medicine, onSuccess, isEdit, catalogData, onOpenCatalog 
       image: medicine.image || '',
     } : {
       name: '',
+      barcode: '',
       category: '',
       type: 'tablet',
       manufacturer: '',
@@ -465,7 +472,8 @@ const MedicineForm = ({ medicine, onSuccess, isEdit, catalogData, onOpenCatalog 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="sm:col-span-2">
-          <Input label="Medicine Name" {...register('name', { required: true })} error={errors.name && 'Name is required'} />
+          <Input label={t('Medicine Name')} {...register('name', { required: true })} error={errors.name && 'Name is required'} />
+          <Input label="Barcode (click here, then scan)" {...register('barcode')} onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()} />
         </div>
         <div className="flex flex-col items-center justify-center p-2 bg-gray-50 rounded-lg border border-dashed border-gray-300">
           {watch('image') ? (
@@ -481,7 +489,7 @@ const MedicineForm = ({ medicine, onSuccess, isEdit, catalogData, onOpenCatalog 
       
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <SearchableSelect 
-          label="Category"
+          label={t('Category')}
           options={categoryOptions}
           value={watch('category')}
           onChange={val => setValue('category', val)}
@@ -529,7 +537,7 @@ const MedicineForm = ({ medicine, onSuccess, isEdit, catalogData, onOpenCatalog 
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input label="Selling Price (Base)" type="number" step="0.01" {...register('sellingPrice', { required: true })} />
         <Input label="Min Alert Level" type="number" {...register('minStockLevel')} />
       </div>
@@ -682,7 +690,7 @@ const CatalogManager = ({ initialTab = 'manufacturer' }) => {
           )}
 
           <div className="flex space-x-3 pt-2">
-            <Button variant="outline" fullWidth onClick={() => setIsFormOpen(false)}>Cancel</Button>
+            <Button variant="outline" fullWidth onClick={() => setIsFormOpen(false)}>{t('Cancel')}</Button>
             <Button type="submit" fullWidth isLoading={mutation.isPending}>
               {editingItem ? 'Update' : 'Save Item'}
             </Button>
@@ -737,7 +745,7 @@ const AddStockForm = ({ medicine, onSuccess }) => {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <label className="text-xs font-bold text-gray-500 uppercase">Batch Number</label>
@@ -765,7 +773,7 @@ const AddStockForm = ({ medicine, onSuccess }) => {
           <input type="month" {...register('expiryDate', { required: true })} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-4 py-2 outline-none focus:ring-2 focus:ring-medstore-teal" />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input 
           label={`Quantity (${medicine?.unit}s)`} 
           type="number" 

@@ -47,6 +47,7 @@ async function getAllMedicinesWithStock(pharmacyId, filters = {}) {
     query.$or = [
       { name: { $regex: filters.search, $options: 'i' } },
       { genericName: { $regex: filters.search, $options: 'i' } },
+      { barcode: filters.search },
     ];
   }
   if (filters.category) {

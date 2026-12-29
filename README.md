@@ -34,21 +34,17 @@ PharmacyPulse/
    cd PharmacyPulse
    ```
 
-2. **Backend Setup:**
+2. **Install everything:**
    ```bash
-   cd backend
-   npm install
-   # Create a .env file locally with MONGODB_URI and JWT_SECRET
-   npm run seed  # Prompts development database seeding (Superadmin, demo pharmacy)
-   npm run dev   # Starts backend on http://localhost:5000
+   npm run setup
+   # Create backend/.env with MONGODB_URI and JWT_SECRET
+   npm run seed --prefix backend   # optional: demo data
    ```
 
-3. **Frontend Setup:**
+3. **Run:**
    ```bash
-   cd frontend
-   npm install
-   # Create a .env file locally with VITE_API_URL=http://localhost:5000/api
-   npm run dev   # Starts frontend on http://localhost:5174
+   npm run dev     # backend + frontend together, open http://localhost:5173
+   npm start       # or: build and serve everything from http://localhost:5000
    ```
 
 **Demo Credentials:**

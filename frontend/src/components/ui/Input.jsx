@@ -7,7 +7,7 @@ export const Input = forwardRef(({ label, error, className = '', ...props }, ref
       <input
         ref={ref}
         className={`w-full rounded-md border text-sm transition-colors
-          ${error ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-[#E5E3DE] focus:border-[#0D9488] focus:ring-[#0D9488]'}
+          ${error ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-[#E5E3DE] focus:border-medstore-teal focus:ring-medstore-teal'}
           focus:ring-1 focus:outline-none px-3 py-2 disabled:bg-gray-50 disabled:text-gray-500
           ${className}`}
         {...props}

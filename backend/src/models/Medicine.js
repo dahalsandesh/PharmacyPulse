@@ -4,6 +4,7 @@ const { Schema } = mongoose;
 const medicineSchema = new Schema({
   pharmacyId: { type: Schema.Types.ObjectId, ref: 'Pharmacy', required: true, index: true },
   name: { type: String, required: true, trim: true },
+  barcode: { type: String, trim: true },
   genericName: { type: String, trim: true },
   category: {
     type: String,

@@ -1,3 +1,4 @@
+import { t, lang, toggleLang } from '@/utils/i18n';
 import React, { useState, useRef, useEffect } from 'react';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useAuthStore } from '@/stores/authStore';
@@ -96,6 +97,10 @@ const TopNav = ({ toggleSidebar, isSidebarOpen }) => {
       </div>
 
       <div className="flex items-center space-x-4">
+        <button onClick={toggleLang} className="rounded-xl border border-medstore-border px-3 py-1.5 text-sm font-medium">
+          {lang === 'ne' ? 'English' : 'नेपाली'}
+        </button>
+
         {/* Notifications Bell */}
         <div className="relative flex items-center" ref={notifRef}>
           <button 
@@ -112,9 +117,9 @@ const TopNav = ({ toggleSidebar, isSidebarOpen }) => {
           </button>
 
           {isNotifOpen && (
-            <div className="absolute top-12 right-0 w-80 sm:w-96 bg-white border border-gray-200 shadow-xl rounded-xl z-50 overflow-hidden flex flex-col max-h-[80vh]">
+            <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:top-12 sm:right-0 sm:w-96 bg-white border border-gray-200 shadow-xl rounded-xl z-50 overflow-hidden flex flex-col max-h-[80vh]">
               <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
-                <h3 className="font-bold text-gray-900">Notifications</h3>
+                <h3 className="font-bold text-gray-900">{t('Notifications')}</h3>
                 {unreadCount > 0 && (
                   <button 
                     onClick={() => readAllMutation.mutate()}

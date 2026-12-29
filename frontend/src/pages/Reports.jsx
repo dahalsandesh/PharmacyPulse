@@ -39,7 +39,7 @@ const Reports = () => {
 
   return (
     <div className="space-y-6 pb-12 h-full flex flex-col">
-      <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-medstore-border card-shadow mt-2">
+      <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-medstore-border card-shadow mt-2 flex-wrap gap-3">
         <h1 className="text-xl font-semibold text-gray-900 flex items-center">
           <BarChartIcon className="mr-3 text-medstore-teal" size={24} />
           Financial Reports & Analytics (Last 30 Days)

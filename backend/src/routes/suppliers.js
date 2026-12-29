@@ -30,6 +30,7 @@ router.post('/', async (req, res, next) => {
 // PUT /api/suppliers/:id
 router.put('/:id', async (req, res, next) => {
   try {
+    delete req.body.pharmacyId;
     const supplier = await Supplier.findOneAndUpdate(
       { _id: req.params.id, pharmacyId: req.user.pharmacyId },
       req.body,

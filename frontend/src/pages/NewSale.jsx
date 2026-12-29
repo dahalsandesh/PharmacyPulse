@@ -1,7 +1,10 @@
+import { t } from '@/utils/i18n';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
 import { Search, Plus, Trash2, ShieldCheck, AlertCircle, ShoppingCart } from 'lucide-react';
+import { useBranding } from '@/utils/branding';
+import { printBill } from '@/utils/printBill';
 import api from '@/services/api';
 import { useSalesStore } from '@/stores/salesStore';
 import { formatNPR } from '@/utils/formatters';
@@ -17,6 +20,8 @@ const NewSale = () => {
   const [discountVal, setDiscountVal] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { user } = useAuthStore();
+  const brand = useBranding();
+  const [lastBill, setLastBill] = useState(null);
   const [soldById, setSoldById] = useState(user?._id || '');
   
   const { cart, addToCart, removeFromCart, updateQuantity, updatePrice, clearCart } = useSalesStore();
@@ -59,6 +64,24 @@ const NewSale = () => {
     setIsSearchFocused(false);
   };
 
+  // A USB scanner types the code and presses Enter
+  const handleScan = async (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const code = e.target.value.trim();
+    if (!code) return;
+    try {
+      const res = await api.get(`/medicines?search=${encodeURIComponent(code)}&limit=20`);
+      const med = res.data.find((m) => m.barcode === code);
+      if (!med) return toast.error('No medicine has this barcode');
+      const inCart = useSalesStore.getState().cart.find((i) => i.medicineId === med._id)?.quantity || 0;
+      if (med.currentStock > 0 && inCart >= med.currentStock) return toast.error('No more stock of this item');
+      handleAddToCart(med);
+    } catch (err) {
+      toast.error(err.message || 'Could not look up the barcode');
+    }
+  };
+
   const handleCheckout = async () => {
     if (cart.length === 0) return toast.error('Cart is empty');
 
@@ -71,7 +94,16 @@ const NewSale = () => {
         soldById: soldById || user._id,
       };
 
-      await api.post('/sales', payload);
+      const res = await api.post('/sales', payload);
+      setLastBill({
+        invoice: res.data?.invoiceNumber || res.data?.sale?.invoiceNumber || '',
+        pharmacy: user?.pharmacyId?.name,
+        date: new Date().toLocaleString(),
+        payment: paymentMethod,
+        items: payload.items,
+        discount: payload.discount,
+        total,
+      });
       toast.success('Sale completed successfully!');
       clearCart();
       setDiscountVal('');
@@ -96,13 +128,22 @@ const NewSale = () => {
       {/* Left Panel: Cart & Search */}
       <div className="flex-1 flex flex-col bg-white rounded-xl border border-medstore-border card-shadow overflow-hidden min-h-[400px]">
         
+        {lastBill && (
+          <div className="flex items-center justify-between gap-3 px-4 py-2 text-sm bg-teal-50">
+            <span>Sale saved {lastBill.invoice}</span>
+            <Button size="sm" onClick={() => printBill(lastBill, brand) || toast.error('Allow pop-ups to print the bill')}>{t('Print bill')}</Button>
+          </div>
+        )}
+
         {/* Search Header */}
         <div className="p-4 border-b border-gray-100 bg-gray-50/50 relative z-20">
           <div className="relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
             <input 
               type="text" 
-              placeholder="Search medicine name or generic name..." 
+              placeholder="Scan a barcode or search by name..." 
+              autoFocus
+              onKeyDown={handleScan}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               onFocus={() => setIsSearchFocused(true)}
@@ -161,7 +202,7 @@ const NewSale = () => {
                     <th className="py-3 px-5">Medicine</th>
                     <th className="py-3 px-4 w-28 text-center">Qty</th>
                     <th className="py-3 px-4 text-right">Unit Price</th>
-                    <th className="py-3 px-5 text-right font-semibold text-gray-900">Total</th>
+                    <th className="py-3 px-5 text-right font-semibold text-gray-900">{t('Total')}</th>
                     <th className="py-3 px-4 w-12 text-center"></th>
                   </tr>
                 </thead>
@@ -283,7 +324,7 @@ const NewSale = () => {
             <hr className="border-gray-100 my-2" />
             
             <div className="flex justify-between items-end">
-              <span className="text-base font-semibold text-gray-900">Total</span>
+              <span className="text-base font-semibold text-gray-900">{t('Total')}</span>
               <span className="text-2xl sm:text-3xl font-bold text-medstore-teal tracking-tight">{formatNPR(total)}</span>
             </div>
 

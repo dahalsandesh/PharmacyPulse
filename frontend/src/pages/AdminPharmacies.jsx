@@ -1,3 +1,5 @@
+import { TableView } from '@/components/ui/TableView';
+import { t } from '@/utils/i18n';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
@@ -48,15 +50,16 @@ const AdminPharmacies = () => {
 
       <div className="bg-white rounded-xl border border-medstore-border card-shadow overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
+          <TableView>
+<table className="w-full text-left border-collapse text-sm">
             <thead>
               <tr className="bg-gray-50/50 border-b border-gray-100 text-gray-500 font-medium tracking-wide">
                 <th className="py-4 px-6">Pharmacy Name</th>
                 <th className="py-4 px-4">Contact</th>
-                <th className="py-4 px-4 text-center">Users</th>
+                <th className="py-4 px-4 text-center">{t('Users')}</th>
                 <th className="py-4 px-4">Plan / Expiry</th>
                 <th className="py-4 px-4">Subscription</th>
-                <th className="py-4 px-6 text-right">Actions</th>
+                <th className="py-4 px-6 text-right">{t('Actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -119,6 +122,7 @@ const AdminPharmacies = () => {
               )}
             </tbody>
           </table>
+</TableView>
         </div>
       </div>
     </div>

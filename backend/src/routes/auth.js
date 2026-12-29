@@ -68,7 +68,8 @@ router.put('/change-password', authenticate, async (req, res, next) => {
     const user = await User.findById(req.user._id);
     const isMatch = await user.comparePassword(currentPassword);
     if (!isMatch) {
-      return res.status(401).json({ success: false, message: 'Current password is incorrect' });
+      // 400, not 401: the frontend logs the user out on any 401
+      return res.status(400).json({ success: false, message: 'Current password is incorrect' });
     }
 
     user.password = newPassword;

@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 @layer base {
+  :root { --brand: 13 148 136; --sidebar: 12 47 51; }
   body {
     background-color: theme('colors.medstore.bg');
     color: theme('colors.medstore.text-main');
@@ -12,6 +13,46 @@
 
 @layer utilities {
   .card-shadow {
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    box-shadow: 0 1px 2px rgba(12,47,51,.05), 0 8px 24px -16px rgba(12,47,51,.18);
   }
 }
+
+@layer base {
+  :focus-visible { outline: 2px solid rgb(var(--brand)); outline-offset: 2px; }
+  h1 { letter-spacing: -0.02em; }
+  table { font-variant-numeric: tabular-nums; }
+  thead th { background-color: #EEF5F5; }
+  tbody tr { transition: background-color .15s; }
+  tbody tr:hover { background-color: #F5FAFA; }
+  input:not([type=checkbox]):not([type=radio]), select, textarea { min-height: 2.5rem; border-radius: .625rem; }
+  @media (max-width: 767px) {
+    input, select, textarea { font-size: 16px !important; }
+    .overflow-x-auto > table { min-width: 640px; }
+    .overflow-x-auto th, .overflow-x-auto td { white-space: nowrap; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+}
+
+/* Darker text on light backgrounds */
+.text-gray-400 { color: #4B5563; }
+.text-gray-500, .text-medstore-text-muted { color: #374151; }
+.text-gray-600, .text-gray-700 { color: #1F2937; }
+nav a:not([aria-current="page"]) { color: rgba(255,255,255,.92); }
+nav ~ div .text-gray-500, nav ~ div .text-teal-200\/60 { color: rgba(255,255,255,.75); }
+
+tr[hidden] { display: none !important; }
+.tv-compact th, .tv-compact td { padding: .25rem .5rem !important; font-size: .8125rem; }
+.tv-grid > table, .tv-grid tbody { display: block; min-width: 0 !important; width: 100%; }
+.tv-grid thead { display: none; }
+.tv-grid tbody { display: grid; gap: .75rem; padding: .75rem; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); }
+.tv-grid tr { display: block; border: 1px solid #DCE6E6; border-radius: .75rem; padding: .5rem; }
+.tv-grid td { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .25rem .5rem !important; text-align: right; white-space: normal !important; }
+.tv-grid td::before { content: attr(data-label); font-weight: 600; text-align: left; }
+
+/* Roomier grid cards */
+.tv-grid tbody { gap: 1rem; padding: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); }
+.tv-grid tr { padding: .75rem 1rem; }
+.tv-grid td { flex-wrap: wrap; gap: .5rem 1rem; padding: .5rem 0 !important; line-height: 1.5; overflow-wrap: anywhere; }
+.tv-grid td + td { border-top: 1px solid #EDF2F2; }
+.tv-grid td[colspan] { justify-content: center; }
+.tv-grid tr:has(> td[colspan]) { grid-column: 1 / -1; }

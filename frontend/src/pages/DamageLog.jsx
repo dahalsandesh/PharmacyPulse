@@ -1,3 +1,5 @@
+import { TableView } from '@/components/ui/TableView';
+import { t } from '@/utils/i18n';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Plus, Search, Check, Save } from 'lucide-react';
@@ -17,7 +19,7 @@ const DamageLog = () => {
 
   const { data, isLoading } = useQuery({
     queryKey: ['damageLogs'],
-    queryFn: () => api.get('/damage'),
+    queryFn: () => api.get('/damage?limit=1000'),
   });
 
   const logs = data?.data || [];
@@ -58,13 +60,14 @@ const DamageLog = () => {
           <div className="p-8 text-center text-gray-400">Loading damage logs...</div>
         ) : (
           <div className="overflow-x-auto flex-1">
-            <table className="w-full text-left border-collapse text-sm min-w-[700px]">
+            <TableView>
+<table className="w-full text-left border-collapse text-sm min-w-[700px]">
               <thead className="sticky top-0 bg-white z-10 shadow-sm">
                 <tr className="bg-gray-50/50 border-b border-gray-100 text-gray-500 font-medium whitespace-nowrap">
-                  <th className="py-3 px-5">Date</th>
+                  <th className="py-3 px-5">{t('Date')}</th>
                   <th className="py-3 px-4">Medicine Item</th>
                   <th className="py-3 px-4">Batch No</th>
-                  <th className="py-3 px-4 text-center">Quantity</th>
+                  <th className="py-3 px-4 text-center">{t('Quantity')}</th>
                   <th className="py-3 px-4">Reason</th>
                   <th className="py-3 px-4 text-right">Estimated Loss</th>
                   <th className="py-3 px-5 text-right">Logged By</th>
@@ -96,6 +99,7 @@ const DamageLog = () => {
                 )}
               </tbody>
             </table>
+</TableView>
           </div>
         )}
       </div>

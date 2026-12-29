@@ -1,0 +1,18 @@
+# Cloudflare Workers Static Assets + 10-Minute Render Keep-Alive Cron
+name = "pharmacypulse"
+main = "./infra/cloudflare/keepalive-worker.js"
+compatibility_date = "2026-01-01"
+
+[build]
+command = "npm run build"
+
+[assets]
+directory = "./frontend/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[vars]
+API_HEALTH_URL = "https://pharmacypulse-api.onrender.com/api/health"
+
+[triggers]
+crons = ["*/10 * * * *"]

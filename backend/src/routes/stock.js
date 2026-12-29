@@ -5,6 +5,7 @@ const Medicine = require('../models/Medicine');
 const Supplier = require('../models/Supplier');
 const { authenticate, checkSubscription } = require('../middleware/auth');
 const { checkAndCreateAlerts } = require('../services/notification.service');
+const { parseExpiryDate } = require('../utils/dates');
 
 router.use(authenticate, checkSubscription);
 
@@ -54,23 +55,17 @@ router.post('/', async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Medicine not found' });
     }
 
-    // Handle expiry date — MM/YYYY format
-    let parsedExpiry = expiryDate;
-    if (typeof expiryDate === 'string' && expiryDate.includes('/')) {
-      const [month, year] = expiryDate.split('/');
-      const dayjs = require('dayjs');
-      parsedExpiry = dayjs(`${year}-${month}-01`).endOf('month').toDate();
-    }
+    const parsedExpiry = parseExpiryDate(expiryDate);
 
     const batch = await Batch.create({
       pharmacyId,
       medicineId,
       supplierId,
-      batchNumber: batchNumber.toUpperCase(),
+      batchNumber: batchNumber ? String(batchNumber).toUpperCase() : '',
       expiryDate: parsedExpiry,
       purchaseDate: purchaseDate || new Date(),
       purchasePrice,
-      sellingPrice: sellingPrice || medicine.sellingPrice, // Fallback to medicine's current price
+      sellingPrice: sellingPrice || medicine.sellingPrice,
       initialQuantity: finalQuantity,
       quantity: finalQuantity,
       notes,

@@ -51,6 +51,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
     { name: 'Sales Return', path: '/sales/return', icon: RotateCcw },
     { name: 'Purchase Return', path: '/purchases/return', icon: Undo2 },
     { name: 'Damage Log', path: '/damage', icon: AlertTriangle },
+    { name: 'Customers (Udharo)', path: '/customers', icon: Users },
     { name: 'Reports', path: '/reports', icon: BarChart },
     ...(user?.role === 'admin' ? [{ name: 'Staff', path: '/staff', icon: Users }, { name: 'Branding', path: '/branding', icon: Palette }] : []),
   ];

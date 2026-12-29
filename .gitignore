@@ -1,7 +1,20 @@
 node_modules/
 .env
 .env.local
+.env.*.local
+!.env.example
 .DS_Store
 dist/
 build/
+coverage/
 *.log
+
+# Android / Gradle
+mobile/.gradle/
+mobile/local.properties
+mobile/keystore.properties
+mobile/keystore/
+mobile/**/build/
+*.apk
+*.aab
+*.jks

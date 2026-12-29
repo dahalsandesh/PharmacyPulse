@@ -9,19 +9,18 @@ const batchSchema = new Schema({
   expiryDate: { type: Date, required: true, index: true },
   purchaseDate: { type: Date, default: Date.now },
   purchasePrice: { type: Number, required: true, min: 0 },
-  sellingPrice: { type: Number, min: 0 }, // Deprecated in favor of Medicine.sellingPrice, but kept for historical/override
-  initialQuantity: { type: Number, required: true, min: 1 },
+  sellingPrice: { type: Number, min: 0 },
+  initialQuantity: { type: Number, required: true, min: 0.001 },
   quantity: { type: Number, required: true, min: 0 },
   status: {
     type: String,
     enum: ['active', 'depleted', 'expired', 'damaged'],
     default: 'active',
-    index: true
+    index: true,
   },
   notes: { type: String },
 }, { timestamps: true });
 
-// Compound index for FIFO queries
 batchSchema.index({ pharmacyId: 1, medicineId: 1, status: 1, expiryDate: 1 });
 
 module.exports = mongoose.model('Batch', batchSchema);

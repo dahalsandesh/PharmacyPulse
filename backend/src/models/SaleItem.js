@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const { Schema } = mongoose;
 
 const saleItemSchema = new Schema({
+  pharmacyId: { type: Schema.Types.ObjectId, ref: 'Pharmacy', required: false, index: true },
   saleId: { type: Schema.Types.ObjectId, ref: 'Sale', required: true, index: true },
   batchId: { type: Schema.Types.ObjectId, ref: 'Batch', required: true },
   medicineId: { type: Schema.Types.ObjectId, ref: 'Medicine', required: true },
@@ -10,10 +11,15 @@ const saleItemSchema = new Schema({
   batchNumber: { type: String },
   expiryDate: { type: Date },
   purchasePriceSnapshot: { type: Number },
-  quantity: { type: Number, required: true, min: 1 },
+  quantity: { type: Number, required: true, min: 0.001 },
+  returnedQty: { type: Number, default: 0, min: 0 },
   unitPrice: { type: Number, required: true },
+  taxRate: { type: Number, default: 0 },
+  taxAmount: { type: Number, default: 0 },
   discount: { type: Number, default: 0 },
   lineTotal: { type: Number, required: true },
 }, { timestamps: true });
+
+saleItemSchema.index({ pharmacyId: 1, createdAt: -1 });
 
 module.exports = mongoose.model('SaleItem', saleItemSchema);

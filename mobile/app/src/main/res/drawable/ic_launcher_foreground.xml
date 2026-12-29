@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="108dp"
+  android:height="108dp"
+  android:viewportWidth="108"
+  android:viewportHeight="108">
+  <!-- Clean pharmacy cross + pulse line -->
+  <path
+    android:fillColor="#14B8A6"
+    android:pathData="M46,26h16v20h20v16h-20v20h-16v-20h-20v-16h20z" />
+  <path
+    android:strokeColor="#FFFFFF"
+    android:strokeWidth="4"
+    android:strokeLineCap="round"
+    android:strokeLineJoin="round"
+    android:pathData="M24,54 L40,54 L46,42 L53,66 L60,48 L66,54 L84,54" />
+</vector>

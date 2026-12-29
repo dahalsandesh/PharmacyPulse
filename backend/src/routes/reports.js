@@ -117,26 +117,48 @@ router.get('/dashboard', async (req, res, next) => {
       else stockHealth.normal++;
     }
     
-    // Top Selling Products (Last 30 days)
+    // Top Selling Products (Last 30 days) — SaleItem now stores pharmacyId; fallback safely via Sale lookup
     const thirtyDaysAgo = dayjs().subtract(30, 'day').toDate();
     const topProducts = await SaleItem.aggregate([
       {
+        $lookup: {
+          from: 'sales',
+          localField: 'saleId',
+          foreignField: '_id',
+          as: 'sale',
+        },
+      },
+      { $unwind: '$sale' },
+      {
         $match: {
-          pharmacyId: pharmacyId,
-          createdAt: { $gte: thirtyDaysAgo }
-        }
+          'sale.pharmacyId': pharmacyId,
+          'sale.isVoided': false,
+          createdAt: { $gte: thirtyDaysAgo },
+        },
       },
       {
         $group: {
           _id: '$medicineId',
           name: { $first: '$medicineName' },
           totalQty: { $sum: '$quantity' },
-          totalRevenue: { $sum: '$lineTotal' }
-        }
+          totalRevenue: { $sum: '$lineTotal' },
+        },
       },
       { $sort: { totalQty: -1 } },
-      { $limit: 5 }
+      { $limit: 5 },
     ]);
+
+    const Customer = require('../models/Customer');
+    const Estimate = require('../models/Estimate');
+    const [pendingEstimates, receivableAgg] = await Promise.all([
+      Estimate.countDocuments({ pharmacyId, status: 'draft' }),
+      Customer.aggregate([
+        { $match: { pharmacyId, isActive: true, udharoBalance: { $gt: 0 } } },
+        { $group: { _id: null, total: { $sum: '$udharoBalance' }, count: { $sum: 1 } } },
+      ]),
+    ]);
+    const totalUdharo = receivableAgg[0]?.total || 0;
+    const udharoCustomerCount = receivableAgg[0]?.count || 0;
 
     res.json({
       success: true,
@@ -161,6 +183,11 @@ router.get('/dashboard', async (req, res, next) => {
         stockHealth,
         recentSales: recentSalesWithItems,
         topProducts,
+        pendingEstimates,
+        udharo: {
+          totalReceivable: totalUdharo,
+          customerCount: udharoCustomerCount,
+        },
       },
     });
   } catch (err) {

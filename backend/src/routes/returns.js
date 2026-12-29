@@ -3,81 +3,108 @@ const router = express.Router();
 const mongoose = require('mongoose');
 const SalesReturn = require('../models/SalesReturn');
 const PurchaseReturn = require('../models/PurchaseReturn');
+const Sale = require('../models/Sale');
 const SaleItem = require('../models/SaleItem');
 const Batch = require('../models/Batch');
 const { authenticate, checkSubscription } = require('../middleware/auth');
 const { updateTodayReport } = require('../services/dailyReport.service');
+const { toPaisa, fromPaisa, roundQty } = require('../utils/money');
 
 router.use(authenticate, checkSubscription);
 
-// POST /api/returns/sales
-router.post('/sales', async (req, res, next) => {
+// POST /api/returns/sales — Tenant-isolated partial/full return with returnedQty cap
+router.post('/sales', async (req, res) => {
   const session = await mongoose.startSession();
   session.startTransaction();
   try {
     const pharmacyId = req.user.pharmacyId;
     const { saleId, items, reason } = req.body;
-    // items: [{ saleItemId, quantity }]
 
-    if (!items || items.length === 0) {
+    if (!items || !Array.isArray(items) || items.length === 0) {
       throw new Error('No items to return');
     }
+    if (!reason || !String(reason).trim()) {
+      throw new Error('Return reason is required');
+    }
 
-    let totalRefund = 0;
+    const sale = await Sale.findOne({ _id: saleId, pharmacyId }).session(session);
+    if (!sale) {
+      await session.abortTransaction();
+      return res.status(404).json({ success: false, message: 'Sale not found' });
+    }
+    if (sale.isVoided) {
+      throw new Error('Cannot return items from a voided sale');
+    }
+
+    let totalRefundPaisa = 0;
+    let totalCOGSPaisa = 0;
     const returnItems = [];
-    let totalCOGSAssessed = 0;
 
     for (const item of items) {
-      const saleItem = await SaleItem.findOne({ _id: item.saleItemId, saleId }).session(session);
-      if (!saleItem) throw new Error(`Sale item not found: ${item.saleItemId}`);
-      if (item.quantity > saleItem.quantity) {
-        throw new Error(`Cannot return more than sold for ${saleItem.medicineName}`);
+      const qty = roundQty(item.quantity);
+      if (!Number.isFinite(qty) || qty <= 0) {
+        throw new Error('Return quantity must be greater than zero');
       }
 
-      const refundAmount = saleItem.unitPrice * item.quantity;
-      totalRefund += refundAmount;
-      totalCOGSAssessed += saleItem.purchasePriceSnapshot * item.quantity;
+      const saleItem = await SaleItem.findOne({ _id: item.saleItemId, saleId: sale._id }).session(session);
+      if (!saleItem) throw new Error(`Sale item not found: ${item.saleItemId}`);
 
-      // Restore stock to batch
-      const batch = await Batch.findById(saleItem.batchId).session(session);
+      const alreadyReturned = roundQty(saleItem.returnedQty || 0);
+      const maxReturnable = roundQty(saleItem.quantity - alreadyReturned);
+      if (qty > maxReturnable + 1e-9) {
+        throw new Error(
+          `Cannot return ${qty} of ${saleItem.medicineName}: only ${maxReturnable} remaining returnable`,
+        );
+      }
+
+      const lineRefundPaisa = Math.round(toPaisa(saleItem.unitPrice) * qty);
+      const lineCOGSPaisa = Math.round(toPaisa(saleItem.purchasePriceSnapshot || 0) * qty);
+      totalRefundPaisa += lineRefundPaisa;
+      totalCOGSPaisa += lineCOGSPaisa;
+
+      saleItem.returnedQty = roundQty(alreadyReturned + qty);
+      await saleItem.save({ session });
+
+      const batch = await Batch.findOne({ _id: saleItem.batchId, pharmacyId }).session(session);
       if (batch) {
-        batch.quantity += item.quantity;
+        batch.quantity = roundQty(batch.quantity + qty);
         if (batch.status === 'depleted') batch.status = 'active';
         await batch.save({ session });
       }
 
-      // We might want to reduce the quantity on the original SaleItem conceptually,
-      // but usually we leave the original sale intact and just record the return.
-      // For simplicity, we just record the return. In a full system we'd track returnedQty on SaleItem.
-
       returnItems.push({
         batchId: saleItem.batchId,
         medicineId: saleItem.medicineId,
-        quantity: item.quantity,
-        refundAmount
+        quantity: qty,
+        refundAmount: fromPaisa(lineRefundPaisa),
       });
     }
 
-    const salesReturn = await SalesReturn.create([{
-      pharmacyId,
-      saleId,
-      items: returnItems,
-      totalRefund,
-      reason,
-      processedBy: req.user._id
-    }], { session });
+    const totalRefund = fromPaisa(totalRefundPaisa);
+    const totalCOGS = fromPaisa(totalCOGSPaisa);
+    const [salesReturn] = await SalesReturn.create(
+      [
+        {
+          pharmacyId,
+          saleId: sale._id,
+          items: returnItems,
+          totalRefund,
+          reason: String(reason).trim(),
+          processedBy: req.user._id,
+        },
+      ],
+      { session },
+    );
 
-    // Update daily report (deduct revenue and COGS, as this is a return)
-    const totalUnits = items.reduce((sum, i) => sum + i.quantity, 0);
-    await updateTodayReport(pharmacyId, {
-      revenue: -totalRefund,
-      cogs: -totalCOGSAssessed,
-      units: -totalUnits,
-      // not decrementing sales count as it's a separate transaction type
-    }, session);
+    const totalUnits = roundQty(items.reduce((sum, i) => sum + Number(i.quantity), 0));
+    await updateTodayReport(
+      pharmacyId,
+      { revenue: -totalRefund, cogs: -totalCOGS, units: -totalUnits },
+      session,
+    );
 
     await session.commitTransaction();
-    res.status(201).json({ success: true, data: salesReturn[0] });
+    res.status(201).json({ success: true, data: salesReturn });
   } catch (err) {
     await session.abortTransaction();
     res.status(400).json({ success: false, message: err.message });
@@ -101,36 +128,53 @@ router.get('/sales', async (req, res, next) => {
 });
 
 // POST /api/returns/purchases
-router.post('/purchases', async (req, res, next) => {
+router.post('/purchases', async (req, res) => {
   const session = await mongoose.startSession();
   session.startTransaction();
   try {
     const pharmacyId = req.user.pharmacyId;
     const { batchId, quantity, reason } = req.body;
+    const qty = roundQty(quantity);
+
+    if (!Number.isFinite(qty) || qty <= 0) {
+      throw new Error('Return quantity must be greater than zero');
+    }
 
     const batch = await Batch.findOne({ _id: batchId, pharmacyId }).session(session);
-    if (!batch) throw new Error('Batch not found');
-    if (batch.quantity < quantity) throw new Error('Return quantity exceeds current batch stock');
+    if (!batch) {
+      await session.abortTransaction();
+      return res.status(404).json({ success: false, message: 'Batch not found' });
+    }
+    if (batch.quantity < qty) {
+      throw new Error('Return quantity exceeds current batch stock');
+    }
 
-    const refundAmount = batch.purchasePrice * quantity;
-
-    batch.quantity -= quantity;
-    if (batch.quantity === 0) batch.status = 'depleted';
+    const refundAmount = fromPaisa(Math.round(toPaisa(batch.purchasePrice) * qty));
+    batch.quantity = roundQty(batch.quantity - qty);
+    if (batch.quantity <= 0) {
+      batch.quantity = 0;
+      batch.status = 'depleted';
+    }
     await batch.save({ session });
 
-    const purchaseReturn = await PurchaseReturn.create([{
-      pharmacyId,
-      batchId,
-      medicineId: batch.medicineId,
-      supplierId: batch.supplierId,
-      quantity,
-      refundAmount,
-      reason,
-      processedBy: req.user._id
-    }], { session });
+    const [purchaseReturn] = await PurchaseReturn.create(
+      [
+        {
+          pharmacyId,
+          batchId,
+          medicineId: batch.medicineId,
+          supplierId: batch.supplierId,
+          quantity: qty,
+          refundAmount,
+          reason: String(reason || '').trim() || 'Supplier return',
+          processedBy: req.user._id,
+        },
+      ],
+      { session },
+    );
 
     await session.commitTransaction();
-    res.status(201).json({ success: true, data: purchaseReturn[0] });
+    res.status(201).json({ success: true, data: purchaseReturn });
   } catch (err) {
     await session.abortTransaction();
     res.status(400).json({ success: false, message: err.message });

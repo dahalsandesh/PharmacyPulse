@@ -19,6 +19,7 @@ import Records from '@/pages/Records';
 import AdminDashboard from '@/pages/AdminDashboard';
 import Branding from '@/pages/Branding';
 import PurchaseReturn from '@/pages/PurchaseReturn';
+import Customers from '@/pages/Customers';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -46,6 +47,7 @@ function App() {
             <Route path="purchases/return" element={<PurchaseReturn />} />
             <Route path="damage" element={<DamageLog />} />
             <Route path="reports" element={<Reports />} />
+            <Route path="customers" element={<Customers />} />
             <Route path="branding" element={<Branding />} />
             <Route path="profile" element={<Profile />} />
 

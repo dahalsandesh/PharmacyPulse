@@ -3,11 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import api from '@/services/api';
 import { t } from '@/utils/i18n';
 import { formatNPR, formatDate } from '@/utils/formatters';
+import { useBranding } from '@/utils/branding';
+import { printBill } from '@/utils/printBill';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 
 const SaleDetailModal = ({ saleId, onClose }) => {
+  const brand = useBranding();
   const { data: saleDetail, isLoading: isLoadingDetail } = useQuery({
     // Own key: SalesReturn caches ['sale', id] in a different shape
     queryKey: ['sale-detail', saleId],
@@ -85,11 +88,39 @@ const SaleDetailModal = ({ saleId, onClose }) => {
                 <span>TOTAL</span>
                 <span>{formatNPR(saleDetail.totalAmount)}</span>
               </div>
+              {saleDetail.taxDisclaimer && (
+                <p className="text-[10px] text-gray-500 max-w-xs text-right">{saleDetail.taxDisclaimer}</p>
+              )}
             </div>
 
             <div className="flex justify-end pt-4 space-x-3">
               <Button variant="outline" onClick={onClose}>Close</Button>
-              <Button onClick={() => window.print()} variant="outline">Print Receipt</Button>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  printBill(
+                    {
+                      isEstimate: saleDetail.billType !== 'tax_invoice',
+                      billType: saleDetail.billType || 'estimate',
+                      invoice: saleDetail.invoiceNumber,
+                      pharmacy: brand.appName,
+                      dateRaw: saleDetail.saleDate,
+                      payment: saleDetail.paymentMethod,
+                      customerName: saleDetail.customerName,
+                      items: saleDetail.items || [],
+                      subtotal: saleDetail.subtotal ?? saleDetail.totalAmount + (saleDetail.discount || 0),
+                      discount: saleDetail.discount || 0,
+                      taxAmount: saleDetail.taxAmount || 0,
+                      vatEnabled: saleDetail.vatEnabled || false,
+                      total: saleDetail.totalAmount,
+                      taxDisclaimer: saleDetail.taxDisclaimer,
+                    },
+                    brand,
+                  )
+                }
+              >
+                Print Slip
+              </Button>
             </div>
           </div>
         ) : (

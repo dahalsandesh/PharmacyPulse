@@ -1,0 +1,108 @@
+name: Build & Publish Mobile APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-apk:
+    name: Build & Publish Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Ensure Android SDK 36 & Build Tools
+        run: |
+          if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" || true
+          fi
+
+      - name: Restore release keystore if configured
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > /tmp/pharmacypulse-release.jks
+            echo "PHARMACYPULSE_KEYSTORE_PATH=/tmp/pharmacypulse-release.jks" >> "$GITHUB_ENV"
+          fi
+
+      - name: Run unit tests & build release APK
+        working-directory: mobile
+        env:
+          PHARMACYPULSE_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          PHARMACYPULSE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          PHARMACYPULSE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleRelease
+
+      - name: Package signed APK & SHA-256 checksum
+        working-directory: mobile
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          SHORT_SHA: ${{ github.sha }}
+        run: |
+          mkdir -p build-artifacts
+          SHORT=$(echo "$SHORT_SHA" | cut -c1-7)
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            APK_NAME="pharmacypulse-mobile-${REF_NAME}.apk"
+          else
+            APK_NAME="pharmacypulse-mobile-latest-${SHORT}.apk"
+          fi
+
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            cp app/build/outputs/apk/release/app-release.apk "build-artifacts/${APK_NAME}"
+          else
+            KS_PATH="/tmp/ci-pharmacypulse.jks"
+            rm -f "$KS_PATH"
+            keytool -genkeypair -noprompt \
+              -keystore "$KS_PATH" \
+              -alias pharmacypulse-ci \
+              -keyalg RSA -keysize 2048 -validity 3650 \
+              -storepass pharmacypulse-ci-2026 -keypass pharmacypulse-ci-2026 \
+              -dname "CN=PharmacyPulse Release, O=PharmacyPulse, C=NP"
+            BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+            "$BUILD_TOOLS_DIR/zipalign" -p -f 4 \
+              app/build/outputs/apk/release/app-release-unsigned.apk \
+              /tmp/pharmacypulse-aligned.apk
+            "$BUILD_TOOLS_DIR/apksigner" sign \
+              --ks "$KS_PATH" \
+              --ks-key-alias pharmacypulse-ci \
+              --ks-pass "pass:pharmacypulse-ci-2026" \
+              --key-pass "pass:pharmacypulse-ci-2026" \
+              --out "build-artifacts/${APK_NAME}" \
+              /tmp/pharmacypulse-aligned.apk
+          fi
+
+          cp "build-artifacts/${APK_NAME}" "build-artifacts/pharmacypulse-mobile-latest.apk"
+          cd build-artifacts && sha256sum *.apk > SHA256SUMS.txt
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pharmacypulse-android-apk
+          path: mobile/build-artifacts/*
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'mobile-latest' }}
+          name: ${{ startsWith(github.ref, 'refs/tags/v') && format('PharmacyPulse {0}', github.ref_name) || 'PharmacyPulse Android (Latest from main)' }}
+          make_latest: 'true'
+          files: mobile/build-artifacts/*
+          body: |
+            Automated signed Android APK build published from `${{ github.ref_name }}` (`${{ github.sha }}`).
+
+            - Install `pharmacypulse-mobile-latest.apk` on any Android 8+ device.
+            - Verify integrity with `SHA256SUMS.txt`.
+            - Configure your server API URL on the login screen (supports both cloud and local LAN servers).

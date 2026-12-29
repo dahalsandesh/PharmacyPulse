@@ -1,8 +1,8 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Pharmacy = require('../models/Pharmacy');
+const { getEnv } = require('../config/env');
 
-// Verify JWT and attach user to request
 const authenticate = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
@@ -11,7 +11,7 @@ const authenticate = async (req, res, next) => {
     }
 
     const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, getEnv().jwtSecret);
 
     const user = await User.findById(decoded.userId).select('-password');
     if (!user) {
@@ -32,30 +32,19 @@ const authenticate = async (req, res, next) => {
   }
 };
 
-// Check if user has required role
-const authorize = (...roles) => {
-  return (req, res, next) => {
-    if (!roles.includes(req.user.role)) {
-      return res.status(403).json({
-        success: false,
-        message: 'Insufficient permissions',
-      });
-    }
-    next();
-  };
+const authorize = (...roles) => (req, res, next) => {
+  if (!roles.includes(req.user.role)) {
+    return res.status(403).json({ success: false, message: 'Insufficient permissions' });
+  }
+  next();
 };
 
-// Check if user's pharmacy has an active subscription
 const checkSubscription = async (req, res, next) => {
   try {
-    // Superadmin bypasses subscription check
     if (req.user.role === 'superadmin') return next();
 
     if (!req.user.pharmacyId) {
-      return res.status(403).json({
-        success: false,
-        message: 'No pharmacy assigned to this user',
-      });
+      return res.status(403).json({ success: false, message: 'No pharmacy assigned to this user' });
     }
 
     const pharmacy = await Pharmacy.findById(req.user.pharmacyId);
@@ -70,7 +59,6 @@ const checkSubscription = async (req, res, next) => {
       });
     }
 
-    // Check subscription end date if set
     if (pharmacy.subscription.endDate && new Date(pharmacy.subscription.endDate) < new Date()) {
       return res.status(403).json({
         success: false,
@@ -85,9 +73,7 @@ const checkSubscription = async (req, res, next) => {
   }
 };
 
-// Generate JWT token
-const generateToken = (userId) => {
-  return jwt.sign({ userId }, process.env.JWT_SECRET, { expiresIn: '7d' });
-};
+const generateToken = (userId) =>
+  jwt.sign({ userId }, getEnv().jwtSecret, { expiresIn: '7d' });
 
 module.exports = { authenticate, authorize, checkSubscription, generateToken };

@@ -1,15 +1,15 @@
 {
   "name": "pharmacypulse-backend",
-  "version": "1.0.0",
-  "description": "PharmacyPulse/MedStore Backend API",
+  "version": "1.1.0",
+  "description": "PharmacyPulse (स्वास्थ्यSync) Backend API",
   "main": "src/app.js",
   "scripts": {
     "start": "node src/app.js",
     "dev": "node --watch src/app.js",
-    "seed": "node src/seed.js"
+    "seed": "node src/seed.js",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
-  "keywords": [],
-  "author": "",
   "license": "ISC",
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -22,7 +22,11 @@
     "mongoose": "^9.3.1",
     "morgan": "^1.10.1",
     "node-cron": "^4.2.1",
-    "pharmacypulse": "file:..",
     "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^10.1.4",
+    "supertest": "^7.0.0",
+    "vitest": "^3.2.4"
   }
 }

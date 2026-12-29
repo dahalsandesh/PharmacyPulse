@@ -1,9 +1,11 @@
 import { create } from 'zustand';
 
+const hasStorage = typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
+
 export const useSettingsStore = create((set) => ({
-  dateSystem: localStorage.getItem('medstore_date_system') || 'AD',
+  dateSystem: hasStorage ? window.localStorage.getItem('medstore_date_system') || 'AD' : 'AD',
   setDateSystem: (system) => {
-    localStorage.setItem('medstore_date_system', system);
+    if (hasStorage) window.localStorage.setItem('medstore_date_system', system);
     set({ dateSystem: system });
   },
 }));

@@ -15,6 +15,17 @@ const TopNav = ({ toggleSidebar, isSidebarOpen }) => {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const notifRef = useRef(null);
   const isPharmacyAdmin = user?.role === 'admin';
+  const isPharmacyManager = user?.role === 'manager';
+  const roleSwitchOptions = isPharmacyAdmin
+    ? [['admin', 'Admin'], ['manager', 'Manager'], ['staff', 'Cashier']]
+    : isPharmacyManager
+      ? [['manager', 'Manager'], ['staff', 'Cashier']]
+      : [];
+  const activePreviewRole = isPharmacyAdmin
+    ? (['admin', 'manager', 'staff'].includes(viewAsRole) ? viewAsRole : 'admin')
+    : isPharmacyManager
+      ? (viewAsRole === 'staff' ? 'staff' : 'manager')
+      : 'staff';
 
   const toggleDateSystem = () => {
     setDateSystem(dateSystem === 'AD' ? 'BS' : 'AD');
@@ -98,21 +109,18 @@ const TopNav = ({ toggleSidebar, isSidebarOpen }) => {
       </div>
 
       <div className="flex items-center space-x-2 sm:space-x-3">
-        {isPharmacyAdmin && (
+        {roleSwitchOptions.length > 0 && (
           <div
             className="inline-flex items-center rounded-lg border border-gray-200 bg-gray-100 p-0.5 text-[11px] font-semibold"
-            title="Switch between Admin and Cashier view"
+            title="Preview workspace as another role"
           >
-            {[
-              ['admin', 'Admin'],
-              ['staff', 'Cashier'],
-            ].map(([roleVal, label]) => (
+            {roleSwitchOptions.map(([roleVal, label]) => (
               <button
                 key={roleVal}
                 type="button"
                 onClick={() => setViewAsRole(roleVal)}
                 className={`rounded-md px-2.5 py-1 transition ${
-                  viewAsRole === roleVal
+                  activePreviewRole === roleVal
                     ? 'bg-teal-700 text-white shadow-sm'
                     : 'text-gray-600 hover:text-gray-900'
                 }`}

@@ -8,10 +8,10 @@ export const useSettingsStore = create((set) => ({
     if (hasStorage) window.localStorage.setItem('medstore_date_system', system);
     set({ dateSystem: system });
   },
-  // Pure UI preview toggle so pharmacy admins can experience the Cashier/Staff view
+  // Pure UI preview toggle so admins/managers can experience lower-role views
   viewAsRole: hasStorage ? window.localStorage.getItem('medstore_view_as_role') || 'admin' : 'admin',
   setViewAsRole: (role) => {
-    const safeRole = role === 'staff' ? 'staff' : 'admin';
+    const safeRole = ['admin', 'manager', 'staff'].includes(role) ? role : 'admin';
     if (hasStorage) window.localStorage.setItem('medstore_view_as_role', safeRole);
     set({ viewAsRole: safeRole });
   },

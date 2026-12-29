@@ -24,7 +24,7 @@ export default function Services() {
     queryFn: () => api.get('/services').then((r) => r.data || []),
   });
 
-  if (user?.role !== 'admin') return <Navigate to="/" replace />;
+  if (!['admin', 'manager'].includes(user?.role)) return <Navigate to="/" replace />;
 
   const services = Array.isArray(data) ? data : [];
 

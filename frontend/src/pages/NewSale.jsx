@@ -357,7 +357,7 @@ const NewSale = () => {
             setShowQrModal(true);
           }}
           onCheckout={() => {
-            if (paymentMethod === 'qr') {
+            if (['qr', 'esewa', 'khalti'].includes(paymentMethod)) {
               setQrAmount(totals.total);
               setShowQrModal(true);
             } else {
@@ -371,6 +371,7 @@ const NewSale = () => {
 
       <DynamicQrModal
         isOpen={showQrModal}
+        paymentMethod={paymentMethod === 'split' ? 'qr' : paymentMethod}
         brand={brand}
         amountNpr={qrAmount || totals.total}
         reference={`POS-${Date.now().toString().slice(-6)}`}

@@ -57,8 +57,20 @@ export default function PosCartPanel({
     creditAmount: splitRemaining,
   });
 
-  const needsQr = showQr && (paymentMethod === 'qr' || (paymentMethod === 'split' && parsedSplitDigital > 0));
-  const qrAmount = paymentMethod === 'qr' ? totals.total : parsedSplitDigital;
+  const [cashTendered, setCashTendered] = React.useState('');
+  const needsQr =
+    showQr &&
+    (['qr', 'esewa', 'khalti'].includes(paymentMethod) ||
+      (paymentMethod === 'split' && parsedSplitDigital > 0));
+  const qrAmount = ['qr', 'esewa', 'khalti'].includes(paymentMethod) ? totals.total : parsedSplitDigital;
+  const qrButtonLabel =
+    paymentMethod === 'esewa'
+      ? 'Show eSewa QR / ID'
+      : paymentMethod === 'khalti'
+        ? 'Show Khalti QR / ID'
+        : 'Show Dynamic QR';
+  const cashReceivedNum = Number(cashTendered) || 0;
+  const changeDue = cashReceivedNum > 0 ? Number((cashReceivedNum - totals.total).toFixed(2)) : 0;
   const disclaimer = brand?.billingSettings?.estimateDisclaimer || DEFAULT_ESTIMATE_DISCLAIMER;
 
   const getKey = (item) => item.itemKey || (item.itemType === 'service' ? `svc:${item.serviceId}` : `med:${item.medicineId}`);
@@ -229,6 +241,25 @@ export default function PosCartPanel({
           ))}
         </div>
 
+        {paymentMethod === 'cash' && cart.length > 0 && (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-100 bg-emerald-50/50 px-2.5 py-2">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-semibold text-emerald-900">Cash given</span>
+              <input
+                type="number"
+                min="0"
+                placeholder={totals.total.toFixed(0)}
+                value={cashTendered}
+                onChange={(e) => setCashTendered(e.target.value)}
+                className="h-7 w-20 rounded border border-emerald-200 bg-white px-2 text-right font-mono text-xs"
+              />
+            </div>
+            <span className={`font-mono text-[11px] font-bold tabular-nums ${changeDue < 0 ? 'text-red-600' : 'text-emerald-800'}`}>
+              {cashReceivedNum <= 0 ? '—' : changeDue >= 0 ? `Return ${formatNPR(changeDue)}` : `Short ${formatNPR(Math.abs(changeDue))}`}
+            </span>
+          </div>
+        )}
+
         {paymentMethod === 'split' && (
           <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-gray-200 bg-gray-50 p-2">
             <input type="number" min="0" value={splitCash} onChange={(e) => onSplitCashChange(e.target.value)} placeholder="Cash" className="h-8 rounded border border-gray-300 bg-white px-2 text-xs" />
@@ -239,7 +270,7 @@ export default function PosCartPanel({
 
         {needsQr && cart.length > 0 && qrAmount > 0 && (
           <button type="button" onClick={() => onOpenQr(qrAmount)} className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-teal-300 bg-teal-50 text-xs font-semibold text-teal-800 hover:bg-teal-100">
-            <QrCode size={14} /> Show Dynamic QR ({formatNPR(qrAmount)})
+            <QrCode size={14} /> {qrButtonLabel} ({formatNPR(qrAmount)})
           </button>
         )}
 

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { MessageCircle, Printer } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
-import { QrImage } from '@/components/pos/DynamicQrModal';
+import { QrImage, resolvePaymentChannel } from '@/components/pos/DynamicQrModal';
 import { adToBsParts } from '@/utils/bsDate';
 import { DEFAULT_ESTIMATE_DISCLAIMER, getActiveDisclaimer } from '@/utils/billing';
 import { formatNPR } from '@/utils/formatters';
@@ -23,6 +23,9 @@ export default function ThermalSlipModal({ bill, brand, onClose }) {
   const discountAmount = Number(bill.discount || 0);
   const taxAmount = Number(bill.taxAmount ?? bill.gst ?? 0);
   const digitalAmount = Number(bill.digitalAmount || 0);
+  const showPanOnBill = Boolean(bs.showPanOnBill) && Boolean(brand?.pan);
+  const showQrOnBill = bs.showQrOnBill !== false && digitalAmount > 0;
+  const payChannel = resolvePaymentChannel(bill.payment === 'split' ? 'qr' : bill.payment, bs, brand?.appName);
   const disclaimer =
     bill.taxDisclaimer ||
     (isEstimate ? bs.estimateDisclaimer || DEFAULT_ESTIMATE_DISCLAIMER : getActiveDisclaimer(bs, false));
@@ -72,7 +75,7 @@ export default function ThermalSlipModal({ bill, brand, onClose }) {
             <div className="text-sm font-bold uppercase">{bill.pharmacy || brand?.appName || 'PharmacyPulse'}</div>
             {brand?.address && <div className="text-[10px] text-gray-600">{brand.address}</div>}
             {brand?.phone && <div className="text-[10px] text-gray-600">Tel: {brand.phone}</div>}
-            {brand?.pan && <div className="text-[10px] text-gray-600">PAN{bill.vatEnabled ? '/VAT' : ''}: {brand.pan}</div>}
+            {showPanOnBill && <div className="text-[10px] text-gray-600">PAN{bill.vatEnabled ? '/VAT' : ''}: {brand.pan}</div>}
             <div className="mt-1 font-bold">{docLabel}{docNo ? ` #${docNo}` : ''}</div>
             {bs.useBsDates !== false && dual.bsFormatted && <div className="text-[10px]">{dual.bsFormatted}</div>}
             <div className="text-[10px] text-gray-600">{bill.date || dual.adFormatted}</div>
@@ -122,22 +125,28 @@ export default function ThermalSlipModal({ bill, brand, onClose }) {
             </div>
           </div>
 
-          {digitalAmount > 0 && (
+          {showQrOnBill && (
             <div className="mt-3 flex flex-col items-center">
-              <QrImage
-                value={buildDynamicPaymentQrPayload({
-                  storeName: bs.bankAccountName || brand?.appName || 'PharmacyPulse',
-                  merchantCode: bs.qrMerchantCode,
-                  providerLabel: bs.qrProviderLabel,
-                  bankAccountNumber: bs.bankAccountNumber,
-                  autoFillRemarks: bs.qrAutoFillRemarks ?? true,
-                  amountNpr: digitalAmount,
-                  reference: docNo || 'BILL',
-                })}
-                size={84}
-                alt="Receipt QR"
-              />
-              <span className="mt-1 text-[9px] text-gray-500">{bs.qrProviderLabel || 'Fonepay / NepalQR'}</span>
+              {payChannel.qrImage ? (
+                <img src={payChannel.qrImage} alt={payChannel.label} className="h-24 w-24 rounded border border-gray-200 bg-white object-contain p-1" />
+              ) : (
+                <QrImage
+                  value={buildDynamicPaymentQrPayload({
+                    storeName: bs.bankAccountName || brand?.appName || 'PharmacyPulse',
+                    merchantCode: bs.qrMerchantCode,
+                    providerLabel: payChannel.providerLabel,
+                    bankAccountNumber: payChannel.accountId || bs.bankAccountNumber,
+                    autoFillRemarks: bs.qrAutoFillRemarks ?? true,
+                    amountNpr: digitalAmount,
+                    reference: docNo || 'BILL',
+                  })}
+                  size={84}
+                  alt="Receipt QR"
+                />
+              )}
+              <span className="mt-1 text-[9px] text-gray-500">
+                {payChannel.label}{payChannel.accountId ? ` · ${payChannel.accountId}` : ''}
+              </span>
             </div>
           )}
 

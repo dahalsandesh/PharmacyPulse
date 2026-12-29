@@ -1,5 +1,7 @@
 import React from 'react';
+import { Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { useAuthStore } from '@/stores/authStore';
 import { BarChart as BarChartIcon, TrendingUp, TrendingDown, DollarSign } from 'lucide-react';
 import { 
   BarChart, 
@@ -15,10 +17,15 @@ import api from '@/services/api';
 import { formatNPR, formatDate } from '@/utils/formatters';
 
 const Reports = () => {
+  const { user } = useAuthStore();
+  const allowed = ['admin', 'manager'].includes(user?.role);
   const { data, isLoading } = useQuery({
     queryKey: ['profit-loss-reports'],
     queryFn: () => api.get('/reports/profit-loss?days=30'),
+    enabled: allowed,
   });
+
+  if (!allowed) return <Navigate to="/" replace />;
 
   const summary = data?.data || {};
   const reportData = summary.dailyBreakdown || [];

@@ -29,7 +29,14 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
   const { user, logout } = useAuthStore();
   const viewAsRole = useSettingsStore((s) => s.viewAsRole);
   const isAdmin = user?.role === 'superadmin';
-  const showAdminMenus = user?.role === 'admin' && viewAsRole !== 'staff';
+  const effectiveRole =
+    user?.role === 'admin'
+      ? (['admin', 'manager', 'staff'].includes(viewAsRole) ? viewAsRole : 'admin')
+      : user?.role === 'manager'
+        ? (viewAsRole === 'staff' ? 'staff' : 'manager')
+        : 'staff';
+  const showAdminMenus = effectiveRole === 'admin';
+  const showManagerMenus = effectiveRole === 'admin' || effectiveRole === 'manager';
   const brand = useBranding();
   const ef = brand?.effectiveFeatures || {};
 
@@ -49,20 +56,22 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
     { name: 'Audit Logs', path: '/admin/audit-logs', icon: Receipt },
   ] : [
     { name: 'Dashboard', path: '/', icon: Home, end: true },
-    { name: 'Medicines', path: '/medicines', icon: Pill },
-    { name: 'Suppliers', path: '/suppliers', icon: Store },
-    { name: 'Purchases', path: '/purchases', icon: PackageSearch },
     { name: 'New Sale', path: '/sales', icon: PlusCircle, end: true },
     { name: 'Sales History', path: '/sales/history', icon: Receipt },
     { name: 'Sales Return', path: '/sales/return', icon: RotateCcw },
-    { name: 'Purchase Return', path: '/purchases/return', icon: Undo2 },
-    { name: 'Damage Log', path: '/damage', icon: AlertTriangle },
+    { name: 'Medicines', path: '/medicines', icon: Pill },
     ...(ef.udharo !== false ? [{ name: 'Customers (Udharo)', path: '/customers', icon: Users }] : []),
-    ...(showAdminMenus && ef.services ? [{ name: 'Services', path: '/services', icon: PlusCircle }] : []),
-    ...(showAdminMenus ? [
+    ...(showManagerMenus ? [
+      { name: 'Suppliers', path: '/suppliers', icon: Store },
+      { name: 'Purchases', path: '/purchases', icon: PackageSearch },
+      { name: 'Purchase Return', path: '/purchases/return', icon: Undo2 },
+      { name: 'Damage Log', path: '/damage', icon: AlertTriangle },
+      ...(ef.services ? [{ name: 'Services', path: '/services', icon: PlusCircle }] : []),
       { name: 'Reports', path: '/reports', icon: BarChart },
+    ] : []),
+    ...(showAdminMenus ? [
       { name: 'Audit & Security', path: '/audit-logs', icon: ShieldCheck },
-      { name: 'Staff', path: '/staff', icon: Users },
+      { name: 'Team & Roles', path: '/staff', icon: Users },
       { name: 'Settings & Branding', path: '/branding', icon: Palette },
     ] : []),
   ];

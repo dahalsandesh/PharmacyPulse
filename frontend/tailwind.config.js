@@ -30,7 +30,9 @@ export default {
         }
       },
       fontFamily: {
-        sans: ['Figtree','Mukta', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['Inter', 'Mukta', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['Plus Jakarta Sans', 'Inter', 'Mukta', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       }
     },
   },

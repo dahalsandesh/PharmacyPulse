@@ -19,8 +19,8 @@
 
 @layer base {
   :focus-visible { outline: 2px solid rgb(var(--brand)); outline-offset: 2px; }
-  h1 { letter-spacing: -0.02em; }
-  table { font-variant-numeric: tabular-nums; }
+  h1, h2, h3 { font-family: theme('fontFamily.display'); letter-spacing: -0.02em; }
+  table, .tabular-nums { font-variant-numeric: tabular-nums; }
   thead th { background-color: #EEF5F5; }
   tbody tr { transition: background-color .15s; }
   tbody tr:hover { background-color: #F5FAFA; }

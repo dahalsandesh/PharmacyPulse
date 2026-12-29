@@ -15,10 +15,10 @@ const password = { key: 'password', label: 'Password (6+ characters)', type: 'pa
 const person = [{ key: 'name', label: 'Name', required: true }, { key: 'email', label: 'Email', type: 'email', required: true }, password];
 
 const CONFIG = {
-  staff: { title: 'Staff', one: 'staff member', url: '/staff', roles: ['admin'], fields: person, columns: ['name', 'email'], reset: true },
+  staff: { title: 'Team & Roles', one: 'team member', url: '/staff', roles: ['admin'], fields: person, columns: ['name', 'email', 'role'], reset: true },
   users: { title: 'Users', one: 'user', url: '/admin/users', roles: ['superadmin'], fields: person, columns: ['name', 'email', 'role', 'pharmacyId'], reset: true },
   suppliers: {
-    title: 'Suppliers', one: 'supplier', url: '/suppliers', roles: ['admin', 'staff'], edit: true,
+    title: 'Suppliers', one: 'supplier', url: '/suppliers', roles: ['admin', 'manager', 'staff'], edit: true,
     fields: [{ key: 'name', label: 'Name', required: true }, { key: 'contactPerson', label: 'Contact person' }, { key: 'phone', label: 'Phone' }, { key: 'address', label: 'Address' }],
     columns: ['name', 'contactPerson', 'phone', 'address'],
   },
@@ -80,7 +80,7 @@ const Records = ({ type }) => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{t(title)}</h1>
-        <Button onClick={() => setForm({ mode: 'add', values: type === 'users' ? { role: 'staff' } : {} })}>Add {one}</Button>
+        <Button onClick={() => setForm({ mode: 'add', values: (type === 'users' || type === 'staff') ? { role: 'staff' } : {} })}>Add {one}</Button>
       </div>
       <div className="bg-white rounded-2xl card-shadow overflow-x-auto">
         <TableView>
@@ -91,7 +91,20 @@ const Records = ({ type }) => {
           <tbody>
             {rows.map((row) => (
               <tr key={row._id} className={`border-t border-medstore-border ${row.isActive ? '' : 'bg-red-50/40'}`}>
-                {columns.map((c) => <td key={c} className="px-4 py-3">{c === 'pharmacyId' ? row[c]?.name || '-' : row[c] || '-'}</td>)}
+                {columns.map((c) => (
+                  <td key={c} className="px-4 py-3">
+                    {c === 'pharmacyId' ? (row[c]?.name || '-') : c === 'role' ? (
+                      <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${
+                        row.role === 'admin' ? 'bg-teal-50 text-teal-800'
+                          : row.role === 'manager' ? 'bg-blue-50 text-blue-700'
+                          : row.role === 'superadmin' ? 'bg-purple-50 text-purple-700'
+                          : 'bg-gray-100 text-gray-700'
+                      }`}>
+                        {row.role === 'staff' ? 'Staff / Cashier' : row.role}
+                      </span>
+                    ) : (row[c] || '-')}
+                  </td>
+                ))}
                 <td className="px-4 py-3">
                   <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${row.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
                     <span className={`h-1.5 w-1.5 rounded-full ${row.isActive ? 'bg-emerald-500' : 'bg-red-500'}`} />
@@ -102,6 +115,16 @@ const Records = ({ type }) => {
                   {type === 'users' && row.role !== 'superadmin' && row.isActive && row.pharmacyId && (
                     <Button size="sm" variant="outline" disabled={saving} onClick={() => handleLoginAsUser(row)} className="mr-1">
                       <LogIn size={13} className="mr-1" /> Login as
+                    </Button>
+                  )}
+                  {type === 'staff' && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={saving}
+                      onClick={() => send(() => api.put(`${url}/${row._id}`, { role: row.role === 'manager' ? 'staff' : 'manager' }))}
+                    >
+                      {row.role === 'manager' ? 'Set Staff' : 'Make Manager'}
                     </Button>
                   )}
                   {edit && <Button size="sm" variant="ghost" onClick={() => setForm({ mode: 'edit', id: row._id, values: Object.fromEntries(fields.map((f) => [f.key, row[f.key] || ''])) })}>{t('Edit')}</Button>}
@@ -123,12 +146,21 @@ const Records = ({ type }) => {
         {form && (
           <form className="space-y-4" onSubmit={submit}>
             {shown.map(({ key, label, ...rest }) => <Input key={key} label={label} {...rest} value={form.values[key] || ''} onChange={(e) => set(key, e.target.value)} />)}
+            {type === 'staff' && form.mode === 'add' && (
+              <label className="block text-sm font-medium">Role
+                <select className="mt-1 h-10 w-full rounded-md border border-medstore-border bg-white px-3 text-sm" value={form.values.role || 'staff'} onChange={(e) => set('role', e.target.value)}>
+                  <option value="staff">Staff / Cashier (POS, sales, customers)</option>
+                  <option value="manager">Manager (Inventory, purchases, reports, services)</option>
+                </select>
+              </label>
+            )}
             {type === 'users' && form.mode === 'add' && (
               <>
                 <label className="block text-sm font-medium">Role
                   <select className="mt-1 h-10 w-full rounded-md border border-medstore-border bg-white px-3 text-sm" value={form.values.role} onChange={(e) => set('role', e.target.value)}>
-                    <option value="staff">{t('Staff')}</option>
-                    <option value="admin">Pharmacy admin</option>
+                    <option value="staff">Staff / Cashier</option>
+                    <option value="manager">Manager</option>
+                    <option value="admin">Pharmacy Admin (Owner)</option>
                   </select>
                 </label>
                 <label className="block text-sm font-medium">Pharmacy

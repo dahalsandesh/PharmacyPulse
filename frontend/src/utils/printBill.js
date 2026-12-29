@@ -72,11 +72,21 @@ export function buildReceiptHtml(bill, brand = {}, paperWidth = '80mm') {
   const metaLines = [
     brand.address,
     brand.phone ? `Tel: ${brand.phone}` : '',
-    brand.pan && bill.vatEnabled ? `PAN/VAT: ${brand.pan}` : brand.pan ? `PAN: ${brand.pan}` : '',
+    billingSettings.showPanOnBill && brand.pan
+      ? (bill.vatEnabled ? `PAN/VAT: ${brand.pan}` : `PAN: ${brand.pan}`)
+      : '',
   ]
     .filter(Boolean)
     .map(escHtml)
     .join('<br>');
+
+  const payLower = String(bill.payment || '').toLowerCase();
+  const walletNote =
+    billingSettings.showQrOnBill !== false && payLower === 'esewa' && billingSettings.esewaId
+      ? `<div class="center" style="font-size:10px;margin-top:4px">eSewa ID: ${escHtml(billingSettings.esewaId)}</div>`
+      : billingSettings.showQrOnBill !== false && payLower === 'khalti' && billingSettings.khaltiId
+        ? `<div class="center" style="font-size:10px;margin-top:4px">Khalti ID: ${escHtml(billingSettings.khaltiId)}</div>`
+        : '';
 
   return `<!doctype html>
 <html>
@@ -114,6 +124,7 @@ export function buildReceiptHtml(bill, brand = {}, paperWidth = '80mm') {
     <tr class="grand"><td>TOTAL</td><td style="text-align:right">${escHtml(formatNPR(totalVal))}</td></tr>
   </table>
   <div class="sep"></div>
+  ${walletNote}
   <div class="center">
     <div style="font-size:10px">${escHtml(billingSettings.receiptFooter || 'Thank you for visiting!')}</div>
     <p class="disclaimer">${escHtml(disclaimer)}</p>

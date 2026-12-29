@@ -22,7 +22,7 @@ router.get('/', async (req, res, next) => {
 });
 
 // POST /api/services
-router.post('/', authorize('admin'), async (req, res, next) => {
+router.post('/', authorize('admin', 'manager'), async (req, res, next) => {
   try {
     const { name, category = 'other', price, taxExempt = true, notes = '' } = req.body;
     if (!name || !String(name).trim()) {
@@ -48,7 +48,7 @@ router.post('/', authorize('admin'), async (req, res, next) => {
 });
 
 // PUT /api/services/:id
-router.put('/:id', authorize('admin'), async (req, res, next) => {
+router.put('/:id', authorize('admin', 'manager'), async (req, res, next) => {
   try {
     const update = {};
     if (req.body.name !== undefined) update.name = String(req.body.name).trim();
@@ -77,7 +77,7 @@ router.put('/:id', authorize('admin'), async (req, res, next) => {
 });
 
 // DELETE /api/services/:id — Soft deactivate
-router.delete('/:id', authorize('admin'), async (req, res, next) => {
+router.delete('/:id', authorize('admin', 'manager'), async (req, res, next) => {
   try {
     const item = await ServiceItem.findOneAndUpdate(
       { _id: req.params.id, pharmacyId: req.user.pharmacyId },

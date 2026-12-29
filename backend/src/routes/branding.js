@@ -39,6 +39,11 @@ router.put('/', authorize('admin'), async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Logo must be a PNG, JPG or WebP image' });
     }
 
+    const isValidImg = (val) => !val || /^data:image\/(png|jpeg|webp);base64,/.test(val);
+    if (billingSettings && (!isValidImg(billingSettings.esewaQrImage) || !isValidImg(billingSettings.khaltiQrImage))) {
+      return res.status(400).json({ success: false, message: 'QR images must be PNG, JPG or WebP' });
+    }
+
     req.pharmacy.branding = { appName, logo, primary, sidebar, address, phone, pan };
 
     if (billingSettings && typeof billingSettings === 'object') {
@@ -79,6 +84,24 @@ router.put('/', authorize('admin'), async (req, res, next) => {
             ? billingSettings.bankAccountNumber
             : current.bankAccountNumber || '',
         ).trim().slice(0, 60),
+        esewaId: String(
+          billingSettings.esewaId !== undefined ? billingSettings.esewaId : current.esewaId || '',
+        ).trim().slice(0, 40),
+        esewaQrImage:
+          billingSettings.esewaQrImage !== undefined ? billingSettings.esewaQrImage : (current.esewaQrImage || ''),
+        khaltiId: String(
+          billingSettings.khaltiId !== undefined ? billingSettings.khaltiId : current.khaltiId || '',
+        ).trim().slice(0, 40),
+        khaltiQrImage:
+          billingSettings.khaltiQrImage !== undefined ? billingSettings.khaltiQrImage : (current.khaltiQrImage || ''),
+        showQrOnBill:
+          billingSettings.showQrOnBill !== undefined
+            ? Boolean(billingSettings.showQrOnBill)
+            : (current.showQrOnBill !== undefined ? Boolean(current.showQrOnBill) : true),
+        showPanOnBill:
+          billingSettings.showPanOnBill !== undefined
+            ? Boolean(billingSettings.showPanOnBill)
+            : Boolean(current.showPanOnBill),
         qrAutoFillRemarks:
           billingSettings.qrAutoFillRemarks !== undefined
             ? Boolean(billingSettings.qrAutoFillRemarks)

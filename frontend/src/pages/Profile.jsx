@@ -33,7 +33,7 @@ const Profile = () => {
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Badge color={user.role === 'superadmin' ? 'purple' : 'teal'} className="uppercase tracking-wider px-3 py-1">
+              <Badge color={user.role === 'superadmin' ? 'purple' : user.role === 'admin' ? 'teal' : user.role === 'manager' ? 'blue' : 'gray'} className="uppercase tracking-wider px-3 py-1">
                 {user.role}
               </Badge>
               {user.isActive && <Badge color="green" className="uppercase tracking-wider px-3 py-1">Active</Badge>}

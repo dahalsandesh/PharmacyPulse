@@ -55,6 +55,13 @@ const SaleDetailModal = ({ saleId, onClose }) => {
                   Customer: <span className="font-semibold text-gray-900">{saleDetail.customerName}</span>
                 </div>
               )}
+              {saleDetail.paymentMethod === 'split' && (
+                <div className="col-span-2 sm:col-span-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-gray-200 pt-2 text-xs text-gray-600">
+                  <span>Cash: <strong className="text-gray-900">{formatNPR(saleDetail.cashAmount || 0)}</strong></span>
+                  <span>Digital: <strong className="text-teal-800">{formatNPR(saleDetail.digitalAmount || 0)}</strong></span>
+                  <span>Udharo: <strong className="text-amber-700">{formatNPR(saleDetail.creditAmount || 0)}</strong></span>
+                </div>
+              )}
               {saleDetail.isVoided && saleDetail.voidReason && (
                 <div className="col-span-2 sm:col-span-4 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700">
                   Void reason: {saleDetail.voidReason}

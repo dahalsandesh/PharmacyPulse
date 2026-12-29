@@ -8,7 +8,7 @@ const userSchema = new Schema({
   password: { type: String, required: true, minlength: 6 },
   role: {
     type: String,
-    enum: ['superadmin', 'admin', 'staff'],
+    enum: ['superadmin', 'admin', 'manager', 'staff'],
     default: 'staff'
   },
   pharmacyId: { type: Schema.Types.ObjectId, ref: 'Pharmacy', default: null },

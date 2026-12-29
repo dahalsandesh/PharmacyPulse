@@ -1,7 +1,7 @@
 import { t } from '@/utils/i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Navigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { Lock, Mail } from 'lucide-react';
 import { BrandName } from '@/components/ui/BrandName';
@@ -12,7 +12,7 @@ import OperatorLoginModal from '@/components/auth/OperatorLoginModal';
 
 const Login = () => {
   const navigate = useNavigate();
-  const setAuth = useAuthStore((state) => state.setAuth);
+  const { user, token, setAuth } = useAuthStore();
   const [isLoading, setIsLoading] = useState(false);
   const [formError, setFormError] = useState('');
   const [showOperatorModal, setShowOperatorModal] = useState(false);
@@ -62,6 +62,10 @@ const Login = () => {
       setIsLoading(false);
     }
   };
+
+  if (token && user && !showOperatorModal) {
+    return <Navigate to={user.role === 'superadmin' ? '/admin' : '/'} replace />;
+  }
 
   return (
     <div className="min-h-[100dvh] bg-medstore-bg grid content-center lg:content-stretch lg:grid-cols-2">

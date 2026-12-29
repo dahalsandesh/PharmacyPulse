@@ -12,19 +12,27 @@ api.interceptors.request.use(
     }
     return config;
   },
-  (error) => Promise.reject(error)
+  (error) => Promise.reject(error),
 );
 
 api.interceptors.response.use(
   (response) => response.data,
   (error) => {
-    if (error.response?.status === 401) {
+    const status = error.response?.status;
+    const reqUrl = String(error.config?.url || '');
+    const isAuthEndpoint = reqUrl.includes('/auth/login') || reqUrl.includes('/auth/console-login');
+
+    // Never hard-reload on failed login attempts (lets forms/modals display the error cleanly)
+    if (status === 401 && !isAuthEndpoint) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-      window.location.href = '/login';
+      localStorage.removeItem('impersonator');
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
     }
     return Promise.reject(error.response?.data || error);
-  }
+  },
 );
 
 export default api;

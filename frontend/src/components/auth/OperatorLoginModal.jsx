@@ -37,8 +37,8 @@ export default function OperatorLoginModal({ isOpen, onClose }) {
       });
       setAuth(res.data.user, res.data.token);
       toast.success('Console signed in');
-      closeAndReset();
       navigate('/admin', { replace: true });
+      closeAndReset();
     } catch (err) {
       const msg = err.message || 'Invalid credentials';
       setFormError(msg);

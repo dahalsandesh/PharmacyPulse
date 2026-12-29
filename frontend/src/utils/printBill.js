@@ -12,7 +12,7 @@ export function printBill(bill, brand) {
 <img src="${esc(logo)}" alt=""><h3>${esc(bill.pharmacy || brand.appName)}</h3>
 <div>${[brand.address, brand.phone, brand.pan && `PAN/VAT: ${brand.pan}`].filter(Boolean).map(esc).join('<br>')}</div>
 <p>${esc(bill.invoice)}<br>${esc(bill.date)}<br>Paid by: ${esc(bill.payment)}</p>
-<table>${rows}<tr><td>Discount</td><td>${formatNPR(bill.discount)}</td></tr><tr><td><b>Total</b></td><td><b>${formatNPR(bill.total)}</b></td></tr></table><p>Thank you</p>`);
+<table>${rows}${bill.gst ? `<tr><td>GST</td><td>${formatNPR(bill.gst)}</td></tr>` : ''}<tr><td>Discount</td><td>${formatNPR(bill.discount)}</td></tr><tr><td><b>Total</b></td><td><b>${formatNPR(bill.total)}</b></td></tr></table><p>Thank you</p>`);
   win.document.close();
   setTimeout(() => { win.focus(); win.print(); }, 500);
   return true;

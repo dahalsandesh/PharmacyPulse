@@ -5,6 +5,27 @@ const activityLogSchema = new Schema({
   pharmacyId: { type: Schema.Types.ObjectId, ref: 'Pharmacy', required: true, index: true },
   actorId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
   userName: { type: String, required: true },
+  actorEmail: { type: String, default: '' },
+  actorRole: { type: String, default: '' },
+  category: {
+    type: String,
+    enum: ['auth', 'sale', 'delete', 'price_change', 'stock', 'damage', 'return', 'staff', 'settings', 'other'],
+    default: 'other',
+    index: true,
+  },
+  severity: {
+    type: String,
+    enum: ['low', 'medium', 'high'],
+    default: 'low',
+    index: true,
+  },
+  status: {
+    type: String,
+    enum: ['success', 'failed'],
+    default: 'success',
+  },
+  method: { type: String, default: '' },
+  path: { type: String, default: '' },
   action: { type: String, required: true },
   details: { type: String, default: '' },
   ip: { type: String, default: '' },
@@ -25,5 +46,7 @@ const activityLogSchema = new Schema({
 }, { timestamps: true });
 
 activityLogSchema.index({ pharmacyId: 1, createdAt: -1 });
+activityLogSchema.index({ pharmacyId: 1, severity: 1, createdAt: -1 });
+activityLogSchema.index({ pharmacyId: 1, category: 1, createdAt: -1 });
 
 module.exports = mongoose.model('ActivityLog', activityLogSchema);

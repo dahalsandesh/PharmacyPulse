@@ -127,4 +127,52 @@ describe('Hidden superadmin console login, private audit logs & impersonation', 
       (await api().put('/api/auth/change-password').set('Authorization', impHeader).send({ currentPassword: 'Password@123', newPassword: 'NewPassword@123' })).status,
     ).toBe(403);
   });
+
+  it('logs tenant delete, price change, and failed login with full IP/device/location & high severity', async () => {
+    const tenant = await seedTenant({ name: 'Audit Pharma', email: 'owner@audit.np', role: 'admin' });
+
+    // Failed password login for known pharmacy user
+    const badPw = await api()
+      .post('/api/auth/login')
+      .set('CF-Connecting-IP', '203.0.113.9')
+      .set('CF-IPCity', 'Lalitpur')
+      .set('CF-IPCountry', 'NP')
+      .set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edg/122.0.0.0')
+      .send({ email: 'owner@audit.np', password: 'WrongPassword' });
+    expect(badPw.status).toBe(401);
+
+    // Create, change price, then delete medicine
+    const created = await api()
+      .post('/api/medicines')
+      .set('Authorization', tenant.authHeader)
+      .send({ name: 'Cetirizine', sellingPrice: 10 });
+    const medId = created.body.data._id;
+
+    await api()
+      .put(`/api/medicines/${medId}`)
+      .set('Authorization', tenant.authHeader)
+      .send({ sellingPrice: 15 });
+
+    await api()
+      .delete(`/api/medicines/${medId}`)
+      .set('Authorization', tenant.authHeader)
+      .set('CF-Connecting-IP', '203.0.113.10');
+
+    await new Promise((r) => setTimeout(r, 100));
+
+    const logsRes = await api()
+      .get('/api/activity')
+      .set('Authorization', tenant.authHeader);
+    expect(logsRes.status).toBe(200);
+    expect(logsRes.body.summary.deleteCount).toBe(1);
+    expect(logsRes.body.summary.priceChangeCount).toBe(1);
+    expect(logsRes.body.summary.failedLoginsCount).toBe(1);
+    expect(logsRes.body.summary.highRiskCount).toBeGreaterThanOrEqual(3);
+
+    const failedLogin = logsRes.body.data.find((l) => l.category === 'auth' && l.status === 'failed');
+    expect(failedLogin.ip).toBe('203.0.113.9');
+    expect(failedLogin.location.city).toBe('Lalitpur');
+    expect(failedLogin.device.os).toBe('Windows 10/11');
+    expect(failedLogin.device.browser).toBe('Edge 122');
+  });
 });

@@ -89,12 +89,46 @@ async function handlePortalLogin(req, res, next, { onlySuperadmin = false } = {}
 
     if (!user.isActive) {
       failConsoleAudit('Account deactivated');
+      if (!onlySuperadmin && user.pharmacyId) {
+        ActivityLog.create({
+          pharmacyId: user.pharmacyId._id || user.pharmacyId,
+          actorId: user._id,
+          userName: user.name,
+          actorEmail: user.email,
+          actorRole: user.role,
+          category: 'auth',
+          severity: 'high',
+          status: 'failed',
+          method: 'POST',
+          path: '/api/auth/login',
+          action: 'Blocked login (deactivated account)',
+          details: `${user.email} (${user.role})`,
+          ...meta,
+        }).catch(() => {});
+      }
       return res.status(403).json({ success: false, message: 'Account deactivated' });
     }
 
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
       failConsoleAudit('Incorrect password');
+      if (!onlySuperadmin && user.pharmacyId) {
+        ActivityLog.create({
+          pharmacyId: user.pharmacyId._id || user.pharmacyId,
+          actorId: user._id,
+          userName: user.name,
+          actorEmail: user.email,
+          actorRole: user.role,
+          category: 'auth',
+          severity: 'high',
+          status: 'failed',
+          method: 'POST',
+          path: '/api/auth/login',
+          action: 'Failed login (wrong password)',
+          details: `${user.email} (${user.role})`,
+          ...meta,
+        }).catch(() => {});
+      }
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
@@ -118,6 +152,13 @@ async function handlePortalLogin(req, res, next, { onlySuperadmin = false } = {}
         pharmacyId: user.pharmacyId._id || user.pharmacyId,
         actorId: user._id,
         userName: user.name,
+        actorEmail: user.email,
+        actorRole: user.role,
+        category: 'auth',
+        severity: 'low',
+        status: 'success',
+        method: 'POST',
+        path: '/api/auth/login',
         action: 'User signed in',
         details: `${user.email} (${user.role})`,
         ...meta,

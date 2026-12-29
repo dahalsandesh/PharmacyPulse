@@ -16,7 +16,8 @@ import {
   PackageSearch,
   RotateCcw,
   Undo2,
-  Palette
+  Palette,
+  ShieldCheck
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -60,6 +61,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
     ...(showAdminMenus && ef.services ? [{ name: 'Services', path: '/services', icon: PlusCircle }] : []),
     ...(showAdminMenus ? [
       { name: 'Reports', path: '/reports', icon: BarChart },
+      { name: 'Audit & Security', path: '/audit-logs', icon: ShieldCheck },
       { name: 'Staff', path: '/staff', icon: Users },
       { name: 'Settings & Branding', path: '/branding', icon: Palette },
     ] : []),

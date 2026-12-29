@@ -6,7 +6,6 @@ import Sidebar from './Sidebar';
 import TopNav from './TopNav';
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { Toaster } from 'react-hot-toast';
 
 const Layout = () => {
   const navigate = useNavigate();
@@ -51,7 +50,6 @@ const Layout = () => {
           </div>
         </main>
       </div>
-      <Toaster position="top-right" />
     </div>
   );
 };

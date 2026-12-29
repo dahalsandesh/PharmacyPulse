@@ -1,12 +1,12 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Toaster } from 'react-hot-toast';
 import Layout from '@/components/layout/Layout';
 
 // Pages
 import Dashboard from '@/pages/Dashboard';
 import Login from '@/pages/Login';
-import SuperAdminLogin from '@/pages/SuperAdminLogin';
 import Medicines from '@/pages/Medicines';
 import NewSale from '@/pages/NewSale';
 import AdminPharmacies from '@/pages/AdminPharmacies';
@@ -36,10 +36,10 @@ const queryClient = new QueryClient({
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <Toaster position="top-right" />
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route path="/platform-console" element={<SuperAdminLogin />} />
           <Route path="/" element={<Layout />}>
             <Route index element={<Dashboard />} />
             {/* Pharmacy Staff Routes */}

@@ -6,10 +6,42 @@ const PlatformAuditLog = require('../models/PlatformAuditLog');
 const { authenticate, generateToken } = require('../middleware/auth');
 const { extractRequestMeta } = require('../utils/requestMeta');
 
+// Lightweight per-IP brute-force guard for the discreet operator console login
+const consoleAttempts = new Map();
+const MAX_CONSOLE_FAILURES = 8;
+const WINDOW_MS = 15 * 60 * 1000;
+
+function isConsoleRateLimited(ip) {
+  const rec = consoleAttempts.get(ip);
+  if (!rec) return false;
+  if (Date.now() - rec.firstAt > WINDOW_MS) {
+    consoleAttempts.delete(ip);
+    return false;
+  }
+  return rec.count >= MAX_CONSOLE_FAILURES;
+}
+
+function recordConsoleFailure(ip) {
+  const now = Date.now();
+  const rec = consoleAttempts.get(ip);
+  if (!rec || now - rec.firstAt > WINDOW_MS) {
+    consoleAttempts.set(ip, { count: 1, firstAt: now });
+  } else {
+    rec.count += 1;
+  }
+}
+
 async function handlePortalLogin(req, res, next, { onlySuperadmin = false } = {}) {
   try {
     const { email, password } = req.body;
     const meta = extractRequestMeta(req);
+
+    if (onlySuperadmin && isConsoleRateLimited(meta.ip || 'unknown')) {
+      return res.status(429).json({
+        success: false,
+        message: 'Too many failed attempts. Please wait 15 minutes.',
+      });
+    }
 
     if (!email || !password) {
       return res.status(400).json({ success: false, message: 'Email and password required' });
@@ -20,6 +52,7 @@ async function handlePortalLogin(req, res, next, { onlySuperadmin = false } = {}
 
     const failConsoleAudit = (reason) => {
       if (!onlySuperadmin) return;
+      recordConsoleFailure(meta.ip || 'unknown');
       PlatformAuditLog.create({
         category: 'auth',
         action: 'Console login failed',
@@ -68,6 +101,7 @@ async function handlePortalLogin(req, res, next, { onlySuperadmin = false } = {}
     const token = generateToken(user._id);
 
     if (user.role === 'superadmin') {
+      consoleAttempts.delete(meta.ip || 'unknown');
       PlatformAuditLog.create({
         category: 'auth',
         action: 'Superadmin console login',

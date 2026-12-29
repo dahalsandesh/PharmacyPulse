@@ -1,4 +1,4 @@
-const CACHE = 'pp-v1';
+const CACHE = 'pp-v2';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.add('/index.html')));

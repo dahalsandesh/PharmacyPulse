@@ -1,11 +1,15 @@
 const express = require('express');
 const router = express.Router();
 const User = require('../models/User');
+const ActivityLog = require('../models/ActivityLog');
+const PlatformAuditLog = require('../models/PlatformAuditLog');
 const { authenticate, generateToken } = require('../middleware/auth');
+const { extractRequestMeta } = require('../utils/requestMeta');
 
 async function handlePortalLogin(req, res, next, { onlySuperadmin = false } = {}) {
   try {
     const { email, password } = req.body;
+    const meta = extractRequestMeta(req);
 
     if (!email || !password) {
       return res.status(400).json({ success: false, message: 'Email and password required' });
@@ -13,28 +17,78 @@ async function handlePortalLogin(req, res, next, { onlySuperadmin = false } = {}
 
     const normalizedEmail = String(email).trim().toLowerCase();
     const user = await User.findOne({ email: normalizedEmail }).populate('pharmacyId', 'name');
+
+    const failConsoleAudit = (reason) => {
+      if (!onlySuperadmin) return;
+      PlatformAuditLog.create({
+        category: 'auth',
+        action: 'Console login failed',
+        actorEmail: normalizedEmail,
+        details: reason,
+        status: 'failed',
+        ...meta,
+      }).catch(() => {});
+    };
+
     if (!user) {
+      failConsoleAudit('Unknown account');
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
     // Keep superadmin hidden from the public pharmacy login portal
     if (onlySuperadmin && user.role !== 'superadmin') {
+      failConsoleAudit('Non-superadmin attempted console login');
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
     if (!onlySuperadmin && user.role === 'superadmin') {
+      PlatformAuditLog.create({
+        category: 'auth',
+        action: 'Superadmin blocked on public login',
+        actorId: user._id,
+        actorEmail: user.email,
+        actorRole: user.role,
+        details: 'Attempted /api/auth/login instead of /platform-console',
+        status: 'failed',
+        ...meta,
+      }).catch(() => {});
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
     if (!user.isActive) {
+      failConsoleAudit('Account deactivated');
       return res.status(403).json({ success: false, message: 'Account deactivated' });
     }
 
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
+      failConsoleAudit('Incorrect password');
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
     const token = generateToken(user._id);
+
+    if (user.role === 'superadmin') {
+      PlatformAuditLog.create({
+        category: 'auth',
+        action: 'Superadmin console login',
+        actorId: user._id,
+        actorName: user.name,
+        actorEmail: user.email,
+        actorRole: user.role,
+        details: 'Signed in via /platform-console',
+        status: 'success',
+        ...meta,
+      }).catch(() => {});
+    } else if (user.pharmacyId) {
+      ActivityLog.create({
+        pharmacyId: user.pharmacyId._id || user.pharmacyId,
+        actorId: user._id,
+        userName: user.name,
+        action: 'User signed in',
+        details: `${user.email} (${user.role})`,
+        ...meta,
+      }).catch(() => {});
+    }
 
     res.json({
       success: true,
@@ -96,7 +150,6 @@ router.put('/change-password', authenticate, async (req, res, next) => {
     const user = await User.findById(req.user._id);
     const isMatch = await user.comparePassword(currentPassword);
     if (!isMatch) {
-      // 400, not 401: the frontend logs the user out on any 401
       return res.status(400).json({ success: false, message: 'Current password is incorrect' });
     }
 

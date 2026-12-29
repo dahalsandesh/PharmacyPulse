@@ -2,11 +2,66 @@ const express = require('express');
 const router = express.Router();
 const User = require('../models/User');
 const Pharmacy = require('../models/Pharmacy');
-const ActivityLog = require('../models/ActivityLog');
+const PlatformAuditLog = require('../models/PlatformAuditLog');
 const { authenticate, authorize, generateToken } = require('../middleware/auth');
+const { extractRequestMeta } = require('../utils/requestMeta');
 
 // All admin routes require superadmin
 router.use(authenticate, authorize('superadmin'));
+
+async function logPlatformEvent(req, payload) {
+  const meta = extractRequestMeta(req);
+  return PlatformAuditLog.create({
+    actorId: req.user._id,
+    actorName: req.user.name,
+    actorEmail: req.user.email,
+    actorRole: req.user.role,
+    status: 'success',
+    ...meta,
+    ...payload,
+  }).catch((err) => console.error('Platform audit log failed:', err.message));
+}
+
+// ============ AUDIT LOGS (SUPERADMIN ONLY) ============
+
+// GET /api/admin/audit-logs
+router.get('/audit-logs', async (req, res, next) => {
+  try {
+    const { category, pharmacyId, search, page = 1, limit = 50 } = req.query;
+    const query = {};
+    if (category) query.category = category;
+    if (pharmacyId) query.targetPharmacyId = pharmacyId;
+    if (search) {
+      const escaped = String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      query.$or = [
+        { action: { $regex: escaped, $options: 'i' } },
+        { details: { $regex: escaped, $options: 'i' } },
+        { actorEmail: { $regex: escaped, $options: 'i' } },
+        { targetEmail: { $regex: escaped, $options: 'i' } },
+        { ip: { $regex: escaped, $options: 'i' } },
+      ];
+    }
+
+    const safePage = Math.max(1, parseInt(page, 10) || 1);
+    const safeLimit = Math.min(200, Math.max(1, parseInt(limit, 10) || 50));
+    const [total, logs] = await Promise.all([
+      PlatformAuditLog.countDocuments(query),
+      PlatformAuditLog.find(query)
+        .sort({ createdAt: -1 })
+        .skip((safePage - 1) * safeLimit)
+        .limit(safeLimit)
+        .populate('targetPharmacyId', 'name'),
+    ]);
+
+    res.json({
+      success: true,
+      data: logs,
+      pagination: { total, page: safePage, limit: safeLimit, pages: Math.ceil(total / safeLimit) },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // ============ PHARMACIES ============
 
@@ -14,15 +69,12 @@ router.use(authenticate, authorize('superadmin'));
 router.get('/pharmacies', async (req, res, next) => {
   try {
     const pharmacies = await Pharmacy.find().sort({ createdAt: -1 });
-
-    // Get user count per pharmacy
     const results = await Promise.all(
       pharmacies.map(async (p) => {
         const userCount = await User.countDocuments({ pharmacyId: p._id });
         return { ...p.toObject(), userCount };
-      })
+      }),
     );
-
     res.json({ success: true, data: results });
   } catch (err) {
     next(err);
@@ -33,7 +85,6 @@ router.get('/pharmacies', async (req, res, next) => {
 router.post('/pharmacies', async (req, res, next) => {
   try {
     const { name, address, phone, email, ownerName, subscription } = req.body;
-
     if (!name) {
       return res.status(400).json({ success: false, message: 'Pharmacy name is required' });
     }
@@ -47,6 +98,14 @@ router.post('/pharmacies', async (req, res, next) => {
       subscription: subscription || { plan: 'free', isActive: true },
     });
 
+    await logPlatformEvent(req, {
+      category: 'pharmacy',
+      action: 'Pharmacy created',
+      targetPharmacyId: pharmacy._id,
+      targetPharmacyName: pharmacy.name,
+      details: `Created pharmacy ${pharmacy.name} (${pharmacy.subscription?.plan || 'free'})`,
+    });
+
     res.status(201).json({ success: true, data: pharmacy });
   } catch (err) {
     next(err);
@@ -57,7 +116,6 @@ router.post('/pharmacies', async (req, res, next) => {
 router.put('/pharmacies/:id', async (req, res, next) => {
   try {
     const { name, address, phone, email, ownerName, subscription, isActive } = req.body;
-
     const pharmacy = await Pharmacy.findById(req.params.id);
     if (!pharmacy) {
       return res.status(404).json({ success: false, message: 'Pharmacy not found' });
@@ -78,6 +136,15 @@ router.put('/pharmacies/:id', async (req, res, next) => {
     }
 
     await pharmacy.save();
+
+    await logPlatformEvent(req, {
+      category: 'pharmacy',
+      action: 'Pharmacy updated',
+      targetPharmacyId: pharmacy._id,
+      targetPharmacyName: pharmacy.name,
+      details: `plan=${pharmacy.subscription?.plan}, active=${pharmacy.subscription?.isActive}`,
+    });
+
     res.json({ success: true, data: pharmacy });
   } catch (err) {
     next(err);
@@ -122,26 +189,33 @@ router.get('/users', async (req, res, next) => {
 router.post('/users', async (req, res, next) => {
   try {
     const { name, email, password, role, pharmacyId } = req.body;
-
     if (!name || !email || !password) {
       return res.status(400).json({ success: false, message: 'Name, email, and password required' });
     }
-
     if (role !== 'superadmin' && !pharmacyId) {
       return res.status(400).json({ success: false, message: 'Pharmacy ID required for non-superadmin users' });
     }
 
-    const existingUser = await User.findOne({ email: email.toLowerCase() });
+    const existingUser = await User.findOne({ email: String(email).trim().toLowerCase() });
     if (existingUser) {
       return res.status(409).json({ success: false, message: 'Email already in use' });
     }
 
     const user = await User.create({
       name,
-      email: email.toLowerCase(),
+      email: String(email).trim().toLowerCase(),
       password,
       role: role || 'staff',
       pharmacyId: role === 'superadmin' ? null : pharmacyId,
+    });
+
+    await logPlatformEvent(req, {
+      category: 'user',
+      action: 'User created',
+      targetPharmacyId: user.pharmacyId,
+      targetUserId: user._id,
+      targetEmail: user.email,
+      details: `Created ${user.role} account ${user.email}`,
     });
 
     res.status(201).json({ success: true, data: user });
@@ -154,27 +228,36 @@ router.post('/users', async (req, res, next) => {
 router.put('/users/:id', async (req, res, next) => {
   try {
     const { name, email, role, pharmacyId, isActive, password } = req.body;
-
     const user = await User.findById(req.params.id);
     if (!user) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
     if (name !== undefined) user.name = name;
-    if (email !== undefined) user.email = email.toLowerCase();
+    if (email !== undefined) user.email = String(email).trim().toLowerCase();
     if (role !== undefined) user.role = role;
     if (pharmacyId !== undefined) user.pharmacyId = pharmacyId;
     if (isActive !== undefined) user.isActive = isActive;
     if (password) user.password = password;
 
     await user.save();
+
+    await logPlatformEvent(req, {
+      category: 'user',
+      action: password ? 'User password reset' : 'User updated',
+      targetPharmacyId: user.pharmacyId,
+      targetUserId: user._id,
+      targetEmail: user.email,
+      details: `role=${user.role}, active=${user.isActive}`,
+    });
+
     res.json({ success: true, data: user });
   } catch (err) {
     next(err);
   }
 });
 
-// POST /api/admin/pharmacies/:id/impersonate — Audited 2h support session as tenant admin (or specific userId)
+// POST /api/admin/pharmacies/:id/impersonate — SuperAdmin-only audited support session (NEVER logged in tenant ActivityLog)
 router.post('/pharmacies/:id/impersonate', async (req, res, next) => {
   try {
     const pharmacy = await Pharmacy.findById(req.params.id);
@@ -208,12 +291,15 @@ router.post('/pharmacies/:id/impersonate', async (req, res, next) => {
       '2h',
     );
 
-    await ActivityLog.create({
-      pharmacyId: pharmacy._id,
-      userName: req.user.name,
+    await logPlatformEvent(req, {
+      category: 'impersonation',
       action: 'Support impersonation started',
-      details: `Platform support (${req.user.email}) logged in as ${targetUser.name} (${targetUser.email}, ${targetUser.role})`,
-    }).catch((err) => console.error('Impersonation audit log failed:', err.message));
+      targetPharmacyId: pharmacy._id,
+      targetPharmacyName: pharmacy.name,
+      targetUserId: targetUser._id,
+      targetEmail: targetUser.email,
+      details: `Signed in as ${targetUser.name} (${targetUser.email}, ${targetUser.role})`,
+    });
 
     res.json({
       success: true,

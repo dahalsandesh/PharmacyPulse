@@ -18,6 +18,7 @@ import PurchaseHistory from '@/pages/PurchaseHistory';
 import SalesReturn from '@/pages/SalesReturn';
 import Records from '@/pages/Records';
 import AdminDashboard from '@/pages/AdminDashboard';
+import AdminAuditLogs from '@/pages/AdminAuditLogs';
 import Branding from '@/pages/Branding';
 import PurchaseReturn from '@/pages/PurchaseReturn';
 import Customers from '@/pages/Customers';
@@ -58,6 +59,7 @@ function App() {
             <Route path="admin" element={<AdminDashboard />} />
             <Route path="admin/pharmacies" element={<AdminPharmacies />} />
             <Route path="admin/users" element={<Records key="users" type="users" />} />
+            <Route path="admin/audit-logs" element={<AdminAuditLogs />} />
             <Route path="staff" element={<Records key="staff" type="staff" />} />
             <Route path="suppliers" element={<Records key="suppliers" type="suppliers" />} />
             

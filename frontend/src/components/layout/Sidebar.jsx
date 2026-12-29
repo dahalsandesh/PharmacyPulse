@@ -41,6 +41,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
     { name: 'Dashboard', path: '/admin', icon: Home, end: true },
     { name: 'Pharmacies', path: '/admin/pharmacies', icon: Store },
     { name: 'Users', path: '/admin/users', icon: Users },
+    { name: 'Audit Logs', path: '/admin/audit-logs', icon: Receipt },
   ] : [
     { name: 'Dashboard', path: '/', icon: Home, end: true },
     { name: 'Medicines', path: '/medicines', icon: Pill },

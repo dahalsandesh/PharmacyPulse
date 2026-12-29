@@ -22,9 +22,9 @@ const SaleHistory = () => {
 
   const sales = data?.data || [];
 
-  const filteredSales = sales.filter(s => 
-    s.invoiceNumber.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    (s.patientName && s.patientName.toLowerCase().includes(searchTerm.toLowerCase()))
+  const filteredSales = sales.filter((s) =>
+    s.invoiceNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (s.customerName && s.customerName.toLowerCase().includes(searchTerm.toLowerCase())),
   );
 
   return (
@@ -40,7 +40,7 @@ const SaleHistory = () => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
             <input 
               type="text" 
-              placeholder="Search by invoice..." 
+              placeholder="Search invoice or customer..." 
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full bg-gray-50 border border-gray-200 rounded-md py-2 pl-9 pr-4 text-sm focus:outline-none focus:ring-1 focus:ring-medstore-teal"
@@ -69,8 +69,11 @@ const SaleHistory = () => {
               </thead>
               <tbody>
                 {filteredSales.map((sale) => (
-                  <tr key={sale._id} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors">
-                    <td className="py-3.5 px-5 font-semibold text-gray-900">{sale.invoiceNumber}</td>
+                  <tr key={sale._id} className={`border-b border-gray-50 transition-colors ${sale.isVoided ? 'bg-red-50/50 hover:bg-red-50' : 'hover:bg-gray-50/50'}`}>
+                    <td className="py-3.5 px-5">
+                      <div className="font-semibold text-gray-900">{sale.invoiceNumber}</div>
+                      {sale.customerName && <div className="text-xs text-gray-500">{sale.customerName}</div>}
+                    </td>
                     <td className="py-3.5 px-4 text-gray-600">{formatDateTime(sale.saleDate)}</td>
                     <td className="py-3.5 px-4 text-center text-gray-600 font-medium">{sale.itemCount}</td>
                     <td className="py-3.5 px-4 text-right font-medium text-gray-900">{formatNPR(sale.totalAmount)}</td>

@@ -58,14 +58,14 @@ const TopNav = ({ toggleSidebar, isSidebarOpen }) => {
   const readMutation = useMutation({
     mutationFn: (id) => api.put(`/notifications/${id}/read`),
     onSuccess: () => {
-      queryClient.invalidateQueries(['notifications']);
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
     }
   });
 
   const readAllMutation = useMutation({
     mutationFn: () => api.put('/notifications/read-all'),
     onSuccess: () => {
-      queryClient.invalidateQueries(['notifications']);
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
     }
   });
 

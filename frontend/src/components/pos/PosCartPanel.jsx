@@ -179,7 +179,7 @@ export default function PosCartPanel({
               <label className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-gray-600">
                 <Users size={11} /> Customer
               </label>
-              <select value={customerId} onChange={(e) => onCustomerChange(e.target.value)} className="w-full rounded-lg border border-gray-200 bg-white px-2 text-xs">
+              <select value={customerId} onChange={(e) => onCustomerChange(e.target.value)} className="h-8 w-full rounded-lg border border-gray-200 bg-white px-2 text-xs">
                 <option value="">Walk-in</option>
                 {customers.map((c) => (
                   <option key={c._id} value={c._id}>
@@ -191,7 +191,7 @@ export default function PosCartPanel({
           )}
           <div>
             <label className="mb-1 block text-[11px] font-semibold text-gray-600">Sold By</label>
-            <select value={soldById} onChange={(e) => onSoldByChange(e.target.value)} className="w-full rounded-lg border border-gray-200 bg-white px-2 text-xs">
+            <select value={soldById} onChange={(e) => onSoldByChange(e.target.value)} className="h-8 w-full rounded-lg border border-gray-200 bg-white px-2 text-xs">
               {staffMembers.map((s) => (
                 <option key={s._id} value={s._id}>{s.name}</option>
               ))}
@@ -201,7 +201,7 @@ export default function PosCartPanel({
 
         <div className="flex items-center justify-between gap-2">
           <span className="text-gray-600">Discount (NPR)</span>
-          <input type="number" min="0" placeholder="0" value={discountVal} onChange={(e) => onDiscountChange(e.target.value)} className="w-24 rounded-lg border border-gray-200 px-2 text-right font-mono text-red-600" />
+          <input type="number" min="0" placeholder="0" value={discountVal} onChange={(e) => onDiscountChange(e.target.value)} className="h-8 w-24 rounded-lg border border-gray-200 px-2 text-right font-mono text-red-600" />
         </div>
 
         <div className="space-y-1 rounded-lg bg-gray-50 p-2.5">
@@ -231,8 +231,8 @@ export default function PosCartPanel({
 
         {paymentMethod === 'split' && (
           <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-gray-200 bg-gray-50 p-2">
-            <input type="number" min="0" value={splitCash} onChange={(e) => onSplitCashChange(e.target.value)} placeholder="Cash" className="rounded border border-gray-300 bg-white px-2 text-xs" />
-            <input type="number" min="0" value={splitDigital} onChange={(e) => onSplitDigitalChange(e.target.value)} placeholder="QR" className="rounded border border-gray-300 bg-white px-2 text-xs" />
+            <input type="number" min="0" value={splitCash} onChange={(e) => onSplitCashChange(e.target.value)} placeholder="Cash" className="h-8 rounded border border-gray-300 bg-white px-2 text-xs" />
+            <input type="number" min="0" value={splitDigital} onChange={(e) => onSplitDigitalChange(e.target.value)} placeholder="QR" className="h-8 rounded border border-gray-300 bg-white px-2 text-xs" />
             <div className={`flex items-center justify-end font-mono text-[11px] font-bold ${splitCheck.valid ? 'text-amber-700' : 'text-red-600'}`}>Due {splitRemaining.toFixed(0)}</div>
           </div>
         )}

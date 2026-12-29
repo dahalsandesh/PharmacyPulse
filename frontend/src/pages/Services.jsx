@@ -109,7 +109,7 @@ export default function Services() {
           <Input label="Service Name *" required placeholder="e.g. Dressing Charge" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
           <label className="block text-sm font-medium">
             Category
-            <select value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))} className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm">
+            <select value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))} className="mt-1 h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm">
               {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </label>

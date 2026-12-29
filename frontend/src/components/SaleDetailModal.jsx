@@ -50,6 +50,16 @@ const SaleDetailModal = ({ saleId, onClose }) => {
                    </Badge>
                 </div>
               </div>
+              {saleDetail.customerName && (
+                <div className="col-span-2 sm:col-span-4 border-t border-gray-200 pt-2 text-xs text-gray-600">
+                  Customer: <span className="font-semibold text-gray-900">{saleDetail.customerName}</span>
+                </div>
+              )}
+              {saleDetail.isVoided && saleDetail.voidReason && (
+                <div className="col-span-2 sm:col-span-4 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700">
+                  Void reason: {saleDetail.voidReason}
+                </div>
+              )}
             </div>
 
             <div className="overflow-hidden border border-gray-100 rounded-xl">
@@ -78,12 +88,20 @@ const SaleDetailModal = ({ saleId, onClose }) => {
             <div className="flex flex-col items-end space-y-2 pr-4">
               <div className="flex justify-between w-48 text-sm">
                 <span className="text-gray-500">{t('Subtotal')}</span>
-                <span className="font-medium text-gray-900">{formatNPR(saleDetail.totalAmount + (saleDetail.discount || 0))}</span>
+                <span className="font-medium text-gray-900">{formatNPR(saleDetail.subtotal ?? (saleDetail.totalAmount + (saleDetail.discount || 0) - (saleDetail.taxAmount || 0)))}</span>
               </div>
-              <div className="flex justify-between w-48 text-sm text-red-500">
-                <span>{t('Discount')}</span>
-                <span>-{formatNPR(saleDetail.discount || 0)}</span>
-              </div>
+              {(saleDetail.discount || 0) > 0 && (
+                <div className="flex justify-between w-48 text-sm text-red-500">
+                  <span>{t('Discount')}</span>
+                  <span>-{formatNPR(saleDetail.discount)}</span>
+                </div>
+              )}
+              {(saleDetail.taxAmount || 0) > 0 && (
+                <div className="flex justify-between w-48 text-sm text-emerald-700">
+                  <span>VAT (13%)</span>
+                  <span>{formatNPR(saleDetail.taxAmount)}</span>
+                </div>
+              )}
               <div className="flex justify-between w-48 text-lg font-bold text-medstore-teal border-t border-gray-100 pt-2">
                 <span>TOTAL</span>
                 <span>{formatNPR(saleDetail.totalAmount)}</span>

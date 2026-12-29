@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { formatDate } from '@/utils/formatters';
 
 const Profile = () => {
-  const { user } = useAuthStore();
+  const { user, impersonator } = useAuthStore();
   const [changingPassword, setChangingPassword] = useState(false);
   
   if (!user) return null;
@@ -66,7 +66,11 @@ const Profile = () => {
             <div className="pt-3 flex flex-col sm:flex-row sm:justify-between">
               <dt className="text-gray-500 font-medium w-1/3">Security</dt>
               <dd className="mt-1 sm:mt-0">
-                <Button variant="outline" size="sm" className="h-8" onClick={() => setChangingPassword(true)}>Change Password</Button>
+                {impersonator ? (
+                  <span className="text-xs text-amber-700">Disabled in support view</span>
+                ) : (
+                  <Button variant="outline" size="sm" className="h-8" onClick={() => setChangingPassword(true)}>Change Password</Button>
+                )}
               </dd>
             </div>
           </dl>

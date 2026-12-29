@@ -1,6 +1,7 @@
 import { TableView } from '@/components/ui/TableView';
 import { t } from '@/utils/i18n';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search, Filter, Edit2, Trash2, PackagePlus, MoreVertical, Save, AlertCircle, Settings, Image as ImageIcon, Building2, ChevronDown } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -15,8 +16,16 @@ import { formatDate } from '@/utils/formatters';
 
 const Medicines = () => {
   const queryClient = useQueryClient();
-  const [filter, setFilter] = useState('all');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlFilter = searchParams.get('filter');
+  const [filter, setFilter] = useState(urlFilter || 'all');
   const [searchTerm, setSearchTerm] = useState('');
+
+  useEffect(() => {
+    if (urlFilter && ['all', 'low', 'expiring', 'overstock'].includes(urlFilter)) {
+      setFilter(urlFilter);
+    }
+  }, [urlFilter]);
   
   // Modal States
   const [activeModal, setActiveModal] = useState(null); // 'add' | 'edit' | 'stock' | 'delete' | 'catalog'
@@ -46,7 +55,7 @@ const Medicines = () => {
     mutationFn: (id) => api.delete(`/medicines/${id}`),
     onSuccess: () => {
       toast.success('Medicine deleted successfully');
-      queryClient.invalidateQueries(['medicines']);
+      queryClient.invalidateQueries({ queryKey: ['medicines'] });
       setActiveModal(null);
     },
     onError: (err) => toast.error(err.message || 'Failed to delete medicine')
@@ -95,7 +104,12 @@ const Medicines = () => {
           {filterOptions.map(opt => (
             <button
               key={opt.id}
-              onClick={() => setFilter(opt.id)}
+              onClick={() => {
+                setFilter(opt.id);
+                if (opt.id === 'all') searchParams.delete('filter');
+                else searchParams.set('filter', opt.id);
+                setSearchParams(searchParams, { replace: true });
+              }}
               className={`px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors border
                 ${filter === opt.id 
                   ? 'bg-medstore-teal border-medstore-teal text-white' 
@@ -149,8 +163,15 @@ const Medicines = () => {
                   </td>
                 </tr>
               ) : (
-                medicines.map((med) => (
-                  <tr key={med._id} className="border-b border-gray-50 hover:bg-gray-50/80 transition-colors group">
+                medicines.map((med) => {
+                  const status = med.stockStatus?.status;
+                  const rowTint = status === 'out_of_stock' || status === 'critical'
+                    ? 'bg-red-50/40 hover:bg-red-50/70'
+                    : status === 'low'
+                      ? 'bg-amber-50/40 hover:bg-amber-50/70'
+                      : 'hover:bg-gray-50/80';
+                  return (
+                  <tr key={med._id} className={`border-b border-gray-50 transition-colors group ${rowTint}`}>
                     <td className="py-4 px-6">
                       <div className="flex items-center space-x-3">
                         {med.image ? (
@@ -220,7 +241,7 @@ const Medicines = () => {
                       )}
                     </td>
                     <td className="py-4 px-6 text-right">
-                      <div className="flex items-center justify-end space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center justify-end space-x-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                         <button 
                           onClick={() => handleOpenStock(med)}
                           className="p-1.5 text-medstore-teal hover:bg-teal-50 rounded-md transition-colors"
@@ -245,7 +266,8 @@ const Medicines = () => {
                       </div>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -463,7 +485,8 @@ const MedicineForm = ({ medicine, onSuccess, isEdit, catalogData, onOpenCatalog 
       : api.post('/medicines', data),
     onSuccess: () => {
       toast.success(isEdit ? 'Medicine updated' : 'Medicine created');
-      queryClient.invalidateQueries(['medicines', 'catalog']);
+      queryClient.invalidateQueries({ queryKey: ['medicines'] });
+      queryClient.invalidateQueries({ queryKey: ['catalog'] });
       onSuccess();
     },
     onError: (err) => toast.error(err.message || 'Failed to save medicine')
@@ -583,8 +606,8 @@ const CatalogManager = ({ initialTab = 'manufacturer' }) => {
     mutationFn: (data) => api.post('/catalog', { ...data, type: activeTab }),
     onSuccess: () => {
       toast.success('Catalog updated');
-      queryClient.invalidateQueries(['catalog', activeTab]);
-      queryClient.invalidateQueries([`${activeTab}s`]); // For dropdowns
+      queryClient.invalidateQueries({ queryKey: ['catalog', activeTab] });
+      queryClient.invalidateQueries({ queryKey: [`${activeTab}s`] }); // For dropdowns
       setEditingItem(null);
       setIsFormOpen(false);
       reset();
@@ -596,8 +619,8 @@ const CatalogManager = ({ initialTab = 'manufacturer' }) => {
     mutationFn: (id) => api.delete(`/catalog/${id}`),
     onSuccess: () => {
       toast.success('Item removed');
-      queryClient.invalidateQueries(['catalog', activeTab]);
-      queryClient.invalidateQueries([`${activeTab}s`]);
+      queryClient.invalidateQueries({ queryKey: ['catalog', activeTab] });
+      queryClient.invalidateQueries({ queryKey: [`${activeTab}s`] });
     }
   });
 
@@ -739,7 +762,8 @@ const AddStockForm = ({ medicine, onSuccess }) => {
     mutationFn: (data) => api.post('/stock', { ...data, medicineId: medicine._id }),
     onSuccess: () => {
       toast.success('Stock added successfully');
-      queryClient.invalidateQueries(['medicines', 'dashboardData']);
+      queryClient.invalidateQueries({ queryKey: ['medicines'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardData'] });
       onSuccess();
     },
     onError: (err) => toast.error(err.message || 'Failed to add stock')

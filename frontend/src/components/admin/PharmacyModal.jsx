@@ -48,7 +48,7 @@ const PharmacyModal = ({ isOpen, onClose, pharmacy }) => {
         ? api.put(`/admin/pharmacies/${pharmacy._id}`, { ...data, features })
         : api.post('/admin/pharmacies', { ...data, features }),
     onSuccess: () => {
-      queryClient.invalidateQueries(['adminPharmacies']);
+      queryClient.invalidateQueries({ queryKey: ['adminPharmacies'] });
       toast.success(isEditing ? 'Pharmacy updated' : 'Pharmacy added');
       onClose();
     },

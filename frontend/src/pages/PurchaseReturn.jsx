@@ -43,7 +43,7 @@ const PurchaseReturn = () => {
     mutationFn: (id) => api.delete(`/returns/purchases/${id}`),
     onSuccess: () => {
       toast.success('Return record deleted');
-      queryClient.invalidateQueries(['purchaseReturns']);
+      queryClient.invalidateQueries({ queryKey: ['purchaseReturns'] });
     },
     onError: (err) => toast.error('Failed to delete return: ' + err.message)
   });
@@ -82,10 +82,10 @@ const PurchaseReturn = () => {
     mutationFn: (data) => api.post('/returns/purchases', data),
     onSuccess: () => {
       toast.success('Purchase return processed successfully');
-      queryClient.invalidateQueries(['activeBatches']);
-      queryClient.invalidateQueries(['purchaseHistory']);
-      queryClient.invalidateQueries(['purchaseReturns']);
-      queryClient.invalidateQueries(['dashboardData']);
+      queryClient.invalidateQueries({ queryKey: ['activeBatches'] });
+      queryClient.invalidateQueries({ queryKey: ['purchaseHistory'] });
+      queryClient.invalidateQueries({ queryKey: ['purchaseReturns'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardData'] });
       setSelectedBatchId(null);
       setViewHistory(true);
     },

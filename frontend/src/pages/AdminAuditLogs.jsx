@@ -5,19 +5,20 @@ import { Globe, Monitor, Search, ShieldCheck, Smartphone } from 'lucide-react';
 import api from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
 import { formatDateTime } from '@/utils/formatters';
-import { Badge } from '@/components/ui/Badge';
 
-const CATEGORY_COLORS = {
-  auth: 'blue',
-  impersonation: 'amber',
-  pharmacy: 'teal',
-  user: 'purple',
-  tenant_action: 'gray',
+const formatLocation = (loc = {}) =>
+  [loc.city, loc.region, loc.country].filter(Boolean).join(', ') || '—';
+
+const getRowStyle = (log) => {
+  if (log.status === 'failed') return 'bg-red-50/60 hover:bg-red-50';
+  if (log.category === 'impersonation' || log.category === 'tenant_action') return 'bg-amber-50/60 hover:bg-amber-50';
+  return 'bg-emerald-50/20 hover:bg-gray-50';
 };
 
-const formatLocation = (loc = {}) => {
-  const parts = [loc.city, loc.region, loc.country].filter(Boolean);
-  return parts.length ? parts.join(', ') : '—';
+const getDotColor = (log) => {
+  if (log.status === 'failed') return 'bg-red-500';
+  if (log.category === 'impersonation' || log.category === 'tenant_action') return 'bg-amber-500';
+  return 'bg-emerald-500';
 };
 
 export default function AdminAuditLogs() {
@@ -42,51 +43,46 @@ export default function AdminAuditLogs() {
   const logs = data?.data || [];
 
   return (
-    <div className="space-y-5 pb-12">
-      <div>
-        <h1 className="flex items-center text-2xl font-bold text-gray-900">
-          <ShieldCheck className="mr-2.5 text-medstore-teal" />
+    <div className="space-y-4 pb-10">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="flex items-center text-xl font-bold text-gray-900">
+          <ShieldCheck className="mr-2 text-medstore-teal" size={22} />
           Platform Audit Logs
         </h1>
-        <p className="mt-1 text-sm text-gray-500">
-          SuperAdmin-only security trail — IP, device, OS, browser, approximate location, and support impersonation actions (never visible to tenants).
-        </p>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[220px] max-w-md">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        <div className="relative w-full sm:w-64">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search action, email, IP, details..."
-            className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm focus:border-teal-600 focus:outline-none"
+            placeholder="Search action, email, IP..."
+            className="w-full rounded-lg border border-gray-200 bg-white py-1.5 pl-9 pr-3 text-sm focus:border-teal-600 focus:outline-none"
           />
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {[
-            ['', 'All'],
-            ['auth', 'Auth'],
-            ['impersonation', 'Impersonation'],
-            ['tenant_action', 'Support Actions'],
-            ['pharmacy', 'Pharmacies'],
-            ['user', 'Users'],
-          ].map(([value, label]) => (
-            <button
-              key={label}
-              type="button"
-              onClick={() => setCategory(value)}
-              className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-                category === value
-                  ? 'bg-teal-700 text-white'
-                  : 'border border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5">
+        {[
+          ['', 'All'],
+          ['auth', 'Auth'],
+          ['impersonation', 'Impersonation'],
+          ['tenant_action', 'Support Actions'],
+          ['pharmacy', 'Pharmacies'],
+          ['user', 'Users'],
+        ].map(([value, label]) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => setCategory(value)}
+            className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+              category === value
+                ? 'bg-teal-700 text-white'
+                : 'border border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       <div className="overflow-hidden rounded-xl border border-medstore-border bg-white card-shadow">
@@ -94,57 +90,52 @@ export default function AdminAuditLogs() {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-gray-100 text-[11px] font-semibold uppercase text-gray-500">
-                <th className="px-4 py-3">Time</th>
-                <th className="px-4 py-3">Event</th>
-                <th className="px-4 py-3">Actor / Target</th>
-                <th className="px-4 py-3">IP & Location</th>
-                <th className="px-4 py-3">Device / OS</th>
-                <th className="px-4 py-3">Details</th>
+                <th className="px-4 py-2.5">Time</th>
+                <th className="px-4 py-2.5">Event</th>
+                <th className="px-4 py-2.5">Actor / Target</th>
+                <th className="px-4 py-2.5">IP / Location</th>
+                <th className="px-4 py-2.5">Device / OS</th>
+                <th className="px-4 py-2.5">Details</th>
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
-                <tr><td colSpan={6} className="py-10 text-center text-gray-400">Loading audit logs...</td></tr>
+                <tr><td colSpan={6} className="py-10 text-center text-gray-400">Loading...</td></tr>
               ) : logs.length === 0 ? (
-                <tr><td colSpan={6} className="py-10 text-center text-gray-400">No audit logs found.</td></tr>
+                <tr><td colSpan={6} className="py-10 text-center text-gray-400">No logs found.</td></tr>
               ) : (
                 logs.map((log) => (
-                  <tr key={log._id} className="border-b border-gray-50 align-top">
-                    <td className="px-4 py-3 whitespace-nowrap text-gray-600">{formatDateTime(log.createdAt)}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1.5">
-                        <Badge color={log.status === 'failed' ? 'red' : (CATEGORY_COLORS[log.category] || 'gray')}>
-                          {log.category}
-                        </Badge>
-                      </div>
-                      <div className="mt-1 font-semibold text-gray-900">{log.action}</div>
+                  <tr key={log._id} className={`border-b border-gray-100/70 align-top transition ${getRowStyle(log)}`}>
+                    <td className="px-4 py-2.5 whitespace-nowrap text-gray-600">{formatDateTime(log.createdAt)}</td>
+                    <td className="px-4 py-2.5 whitespace-nowrap font-semibold text-gray-900">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className={`h-2 w-2 rounded-full ${getDotColor(log)}`} />
+                        {log.action}
+                      </span>
                     </td>
-                    <td className="px-4 py-3 text-gray-700">
+                    <td className="px-4 py-2.5 text-gray-700">
                       <div>{log.actorEmail || log.actorName || '—'}</div>
                       {(log.targetPharmacyName || log.targetPharmacyId?.name || log.targetEmail) && (
-                        <div className="mt-0.5 text-[11px] text-gray-500">
+                        <div className="text-[11px] text-gray-500">
                           → {log.targetEmail || ''} {log.targetPharmacyName || log.targetPharmacyId?.name ? `(${log.targetPharmacyName || log.targetPharmacyId?.name})` : ''}
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <div className="font-mono font-semibold text-gray-800">{log.ip || '—'}</div>
-                      <div className="mt-0.5 flex items-center gap-1 text-[11px] text-gray-500">
-                        <Globe size={11} />
-                        {formatLocation(log.location)}
-                        {log.location?.source ? ` (${log.location.source})` : ''}
-                      </div>
+                    <td className="px-4 py-2.5 whitespace-nowrap">
+                      <span className="font-mono text-gray-800">{log.ip || '—'}</span>
+                      {formatLocation(log.location) !== '—' && (
+                        <span className="ml-1.5 inline-flex items-center gap-0.5 text-[11px] text-gray-500">
+                          <Globe size={10} /> {formatLocation(log.location)}
+                        </span>
+                      )}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-gray-700">
-                      <div className="flex items-center gap-1">
-                        {log.device?.deviceType === 'mobile' ? <Smartphone size={12} /> : <Monitor size={12} />}
-                        <span>{log.device?.browser || 'Unknown'}</span>
-                      </div>
-                      <div className="mt-0.5 text-[11px] text-gray-500">
-                        {log.device?.os || 'Unknown'} • {log.device?.deviceType || 'unknown'}
-                      </div>
+                    <td className="px-4 py-2.5 whitespace-nowrap text-gray-600">
+                      <span className="inline-flex items-center gap-1">
+                        {log.device?.deviceType === 'mobile' ? <Smartphone size={11} /> : <Monitor size={11} />}
+                        {log.device?.browser || 'Unknown'} · {log.device?.os || 'Unknown'}
+                      </span>
                     </td>
-                    <td className="px-4 py-3 max-w-xs text-gray-600 break-words">{log.details || '—'}</td>
+                    <td className="px-4 py-2.5 max-w-xs text-gray-600 break-words">{log.details || '—'}</td>
                   </tr>
                 ))
               )}

@@ -29,13 +29,13 @@ const Reports = () => {
   const totalProfit = summary.grossProfit || 0;
   const totalDamage = summary.damageWriteOffs || 0;
 
-  // Recharts payload
-  const chartData = reportData.map(d => ({
-    name: formatDate(d.reportDate).split(',')[0], // Truncate 'YYYY' part if needed, or just standard format
+  // Backend returns dailyBreakdown sorted oldest -> newest with `date` field
+  const chartData = reportData.map((d) => ({
+    name: formatDate(d.date || d.reportDate).split(',')[0],
     Revenue: d.revenue,
     Cost: d.cogs,
     Profit: d.profit,
-  })).reverse(); // Oldest to newest for the chart timeline
+  }));
 
   return (
     <div className="space-y-6 pb-12 h-full flex flex-col">

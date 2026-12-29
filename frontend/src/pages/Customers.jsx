@@ -114,9 +114,11 @@ export default function Customers() {
                 <tr><td colSpan={4} className="py-10 text-center text-gray-500">No customers added yet.</td></tr>
               ) : (
                 customers.map((c) => {
+                  const rawDigits = String(c.phone || '').replace(/\D/g, '');
+                  const waPhone = rawDigits.length === 10 && rawDigits.startsWith('9') ? `977${rawDigits}` : rawDigits;
                   const remindText = `Namaste ${c.name}, gentle reminder from ${brand.appName}: your pending Udharo balance is ${formatNPR(c.udharoBalance)}. Thank you!`;
                   return (
-                    <tr key={c._id} className="border-b border-gray-50">
+                    <tr key={c._id} className={`border-b border-gray-50 ${c.udharoBalance > 0 ? 'bg-amber-50/30' : ''}`}>
                       <td className="px-4 py-3 font-semibold text-gray-900">{c.name}</td>
                       <td className="px-4 py-3 text-gray-600">{c.phone}</td>
                       <td className={`px-4 py-3 text-right font-mono font-bold ${c.udharoBalance > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
@@ -124,9 +126,9 @@ export default function Customers() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-2">
-                          {c.udharoBalance > 0 && (
+                          {c.udharoBalance > 0 && waPhone && (
                             <a
-                              href={`https://wa.me/${c.phone.replace(/\D/g, '')}?text=${encodeURIComponent(remindText)}`}
+                              href={`https://wa.me/${waPhone}?text=${encodeURIComponent(remindText)}`}
                               target="_blank"
                               rel="noreferrer"
                               className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800"
@@ -181,13 +183,13 @@ export default function Customers() {
                     required
                     value={settleAmount}
                     onChange={(e) => setSettleAmount(e.target.value)}
-                    className="w-full rounded-lg border border-gray-300 px-2.5 text-sm"
+                    className="h-9 w-full rounded-lg border border-gray-300 px-2.5 text-sm"
                   />
                 </div>
                 <select
                   value={settleMethod}
                   onChange={(e) => setSettleMethod(e.target.value)}
-                  className="rounded-lg border border-gray-300 bg-white px-2.5 text-sm"
+                  className="h-9 rounded-lg border border-gray-300 bg-white px-2.5 text-sm"
                 >
                   <option value="cash">Cash</option>
                   <option value="qr">Fonepay/QR</option>

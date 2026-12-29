@@ -39,8 +39,8 @@ const AddPurchaseForm = ({ onSuccess, medicines }) => {
     mutationFn: (data) => api.post('/stock', data),
     onSuccess: () => {
       toast.success('Purchase added successfully');
-      queryClient.invalidateQueries(['purchaseHistory']);
-      queryClient.invalidateQueries(['dashboardData']);
+      queryClient.invalidateQueries({ queryKey: ['purchaseHistory'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardData'] });
       onSuccess();
     },
     onError: (err) => toast.error(err.message || 'Failed to add purchase')
@@ -116,7 +116,7 @@ const EditPurchaseForm = ({ batch, onSuccess }) => {
     mutationFn: (data) => api.put(`/stock/batch/${batch._id}`, data),
     onSuccess: () => {
       toast.success('Purchase updated successfully');
-      queryClient.invalidateQueries(['purchaseHistory']);
+      queryClient.invalidateQueries({ queryKey: ['purchaseHistory'] });
       onSuccess();
     },
     onError: (err) => toast.error(err.message || 'Failed to update purchase')
@@ -177,8 +177,8 @@ const PurchaseHistory = () => {
     mutationFn: (id) => api.delete(`/stock/batch/${id}`),
     onSuccess: () => {
       toast.success('Purchase record deleted globally');
-      queryClient.invalidateQueries(['purchaseHistory']);
-      queryClient.invalidateQueries(['medicines']);
+      queryClient.invalidateQueries({ queryKey: ['purchaseHistory'] });
+      queryClient.invalidateQueries({ queryKey: ['medicines'] });
     },
     onError: (err) => toast.error('Failed to delete purchase: ' + err.message)
   });
@@ -244,8 +244,10 @@ const PurchaseHistory = () => {
                 </tr>
               </thead>
               <tbody>
-                {filteredBatches.map((batch) => (
-                  <tr key={batch._id} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors">
+                {filteredBatches.map((batch) => {
+                  const isExpired = new Date(batch.expiryDate) < new Date();
+                  return (
+                  <tr key={batch._id} className={`border-b border-gray-50 transition-colors ${isExpired && batch.quantity > 0 ? 'bg-red-50/40 hover:bg-red-50/70' : 'hover:bg-gray-50/50'}`}>
                     <td className="py-3.5 px-5 text-gray-600">{formatDateTime(batch.createdAt)}</td>
                     <td className="py-3.5 px-4 font-semibold text-gray-900">{batch.batchNumber}</td>
                     <td className="py-3.5 px-4 font-medium text-gray-900">{batch.medicineId?.name || 'Unknown'}</td>
@@ -254,17 +256,23 @@ const PurchaseHistory = () => {
                     <td className="py-3.5 px-4 text-center font-bold text-gray-900">{batch.quantity}</td>
                     <td className="py-3.5 px-4 text-right font-medium text-gray-900">{formatNPR(batch.purchasePrice)}</td>
                     <td className="py-3.5 px-4 text-center">
-                       <span className={new Date(batch.expiryDate) < new Date() ? 'text-red-500 font-bold' : 'text-gray-600'}>
+                       <span className={isExpired ? 'text-red-600 font-bold' : 'text-gray-600'}>
                          {formatDate(batch.expiryDate)}
                        </span>
                     </td>
                     <td className="py-3.5 px-5 text-right">
                        <div className="flex justify-end space-x-1">
-                         <Link to={`/purchases/return?batchId=${batch._id}`}>
-                           <Button variant="ghostTeal" size="sm" className="h-8 shadow-sm flex items-center" disabled={batch.quantity === 0}>
+                         {batch.quantity > 0 ? (
+                           <Link to={`/purchases/return?batchId=${batch._id}`}>
+                             <Button variant="ghostTeal" size="sm" className="h-8 shadow-sm flex items-center">
+                               <Undo2 size={14} className="mr-1.5" /> Return
+                             </Button>
+                           </Link>
+                         ) : (
+                           <Button variant="ghostTeal" size="sm" className="h-8 shadow-sm flex items-center" disabled>
                              <Undo2 size={14} className="mr-1.5" /> Return
                            </Button>
-                         </Link>
+                         )}
                          <button onClick={() => setEditingBatch(batch)} className="text-blue-500 hover:text-blue-700 p-1.5 hover:bg-blue-50 rounded bg-white border border-transparent hover:border-blue-100 shadow-sm transition-all" title="Edit Purchase">
                             <Pencil size={16} />
                          </button>
@@ -274,7 +282,8 @@ const PurchaseHistory = () => {
                        </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
                 {filteredBatches.length === 0 && (
                   <tr>
                     <td colSpan="9" className="py-12 text-center text-gray-400">

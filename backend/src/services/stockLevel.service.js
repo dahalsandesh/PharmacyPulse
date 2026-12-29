@@ -94,12 +94,18 @@ async function getAllMedicinesWithStock(pharmacyId, filters = {}) {
   );
 
   if (filters.stockStatus) {
+    const ninetyDaysMs = 90 * 24 * 60 * 60 * 1000;
+    const cutoff = todayStart.getTime() + ninetyDaysMs;
     return results.filter((r) => {
       if (filters.stockStatus === 'low') {
         return ['low', 'critical', 'out_of_stock'].includes(r.stockStatus.status);
       }
       if (filters.stockStatus === 'overstock') {
         return ['overstock', 'high'].includes(r.stockStatus.status);
+      }
+      if (filters.stockStatus === 'expiring') {
+        if (r.expiredStock > 0) return true;
+        return r.nearestExpiry && new Date(r.nearestExpiry).getTime() <= cutoff;
       }
       return r.stockStatus.status === filters.stockStatus;
     });

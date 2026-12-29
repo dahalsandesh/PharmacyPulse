@@ -45,7 +45,7 @@ const AdminPharmacies = () => {
       subscription: { isActive } 
     }),
     onSuccess: () => {
-      queryClient.invalidateQueries(['adminPharmacies']);
+      queryClient.invalidateQueries({ queryKey: ['adminPharmacies'] });
       toast.success('Subscription status updated');
     },
     onError: (err) => toast.error(err.message || 'Update failed')
@@ -56,13 +56,10 @@ const AdminPharmacies = () => {
   return (
     <div className="space-y-6 pb-12">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-medstore-text-main flex items-center">
-            <Building2 className="mr-3 text-medstore-teal" />
-            Manage Pharmacies
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">Super Admin Portal - Multi-Tenant Control</p>
-        </div>
+        <h1 className="text-2xl font-bold text-medstore-text-main flex items-center">
+          <Building2 className="mr-3 text-medstore-teal" />
+          Manage Pharmacies
+        </h1>
         <Button onClick={() => {
           setEditingPharmacy(null);
           setIsModalOpen(true);

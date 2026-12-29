@@ -40,7 +40,7 @@ const SalesReturn = () => {
     mutationFn: (id) => api.delete(`/returns/sales/${id}`),
     onSuccess: () => {
       toast.success('Return record deleted');
-      queryClient.invalidateQueries(['salesReturns']);
+      queryClient.invalidateQueries({ queryKey: ['salesReturns'] });
     },
     onError: (err) => toast.error('Failed to delete return: ' + err.message)
   });
@@ -62,19 +62,20 @@ const SalesReturn = () => {
     defaultValues: { reason: '', items: [] }
   });
 
-  // Pre-fill form when saleDetail loads
+  // Pre-fill form when saleDetail loads (physical medicines with remaining returnable qty only)
   React.useEffect(() => {
     if (saleDetail && saleDetail.items) {
-      reset({
-        reason: '',
-        items: saleDetail.items.map(item => ({
+      const returnable = saleDetail.items
+        .filter((item) => item.itemType !== 'service')
+        .map((item) => ({
           saleItemId: item._id,
           medicineName: item.medicineName,
           unitPrice: item.unitPrice,
-          maxQuantity: item.quantity,
-          returnQuantity: 0
+          maxQuantity: Math.max(0, Number((item.quantity - (item.returnedQty || 0)).toFixed(3))),
+          returnQuantity: 0,
         }))
-      });
+        .filter((item) => item.maxQuantity > 0);
+      reset({ reason: '', items: returnable });
     }
   }, [saleDetail, reset]);
 
@@ -86,9 +87,9 @@ const SalesReturn = () => {
     mutationFn: (data) => api.post('/returns/sales', data),
     onSuccess: () => {
       toast.success('Sales return processed successfully');
-      queryClient.invalidateQueries(['sales']);
-      queryClient.invalidateQueries(['salesReturns']);
-      queryClient.invalidateQueries(['dashboardData']);
+      queryClient.invalidateQueries({ queryKey: ['sales'] });
+      queryClient.invalidateQueries({ queryKey: ['salesReturns'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardData'] });
       setSelectedSaleId(null);
       setViewHistory(true);
     },

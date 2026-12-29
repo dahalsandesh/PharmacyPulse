@@ -131,19 +131,27 @@ const AddDamageForm = ({ onSuccess }) => {
   });
 
   const { data: searchResults, isLoading: isSearching } = useQuery({
-    queryKey: ['medicinesSearch', searchTerm],
+    queryKey: ['damageMedicinesSearch', searchTerm],
     queryFn: () => {
-      const q = searchTerm || '';
-      return api.get(`/medicines?search=${q}&limit=10`);
+      const q = encodeURIComponent(searchTerm || '');
+      return api.get(`/medicines?search=${q}&limit=10`).then((res) => res.data || []);
     },
-    enabled: searchTerm.length > 1 || isSearchFocused,
+    enabled: searchTerm.length > 0 || isSearchFocused,
+  });
+
+  const { data: medDetail, isLoading: isLoadingBatches } = useQuery({
+    queryKey: ['medicineDetail', selectedMed?._id],
+    queryFn: () => api.get(`/medicines/${selectedMed._id}`).then((res) => res.data),
+    enabled: !!selectedMed?._id,
   });
 
   const mutation = useMutation({
     mutationFn: (data) => api.post('/damage', data),
     onSuccess: () => {
       toast.success('Damage recorded');
-      queryClient.invalidateQueries(['damageLogs', 'medicines', 'dashboardData']);
+      queryClient.invalidateQueries({ queryKey: ['damageLogs'] });
+      queryClient.invalidateQueries({ queryKey: ['medicines'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardData'] });
       onSuccess();
     },
     onError: (err) => toast.error(err.message || 'Error recording damage')
@@ -218,13 +226,19 @@ const AddDamageForm = ({ onSuccess }) => {
         <div className="space-y-3">
           <label className="block text-sm font-medium text-gray-700">Select Batch</label>
           <div className="grid grid-cols-1 gap-2 max-h-40 overflow-y-auto custom-scrollbar">
-            {selectedMed.activeBatches?.map(b => (
-              <button key={b.batchNumber} type="button" onClick={() => setSelectedBatch(b)}
-                className={`p-3 text-left border-2 rounded-xl transition-all ${selectedBatch?.batchNumber === b.batchNumber ? 'border-medstore-teal bg-teal-50' : 'border-gray-100'}`}>
-                <div className="text-[10px] font-mono font-bold text-gray-400 capitalize">{b.batchNumber}</div>
-                <div className="font-bold text-gray-900">{b.quantity} <span className="text-[10px] font-normal text-gray-500">left</span></div>
-              </button>
-            ))}
+            {isLoadingBatches ? (
+              <div className="p-3 text-center text-xs text-gray-400">Loading batches...</div>
+            ) : !(medDetail?.activeBatches?.length) ? (
+              <div className="p-3 text-center text-xs text-amber-700 bg-amber-50 rounded-lg border border-amber-100">No active batches found for this medicine.</div>
+            ) : (
+              medDetail.activeBatches.map(b => (
+                <button key={b._id || b.batchNumber} type="button" onClick={() => setSelectedBatch(b)}
+                  className={`p-3 text-left border-2 rounded-xl transition-all ${selectedBatch?.batchNumber === b.batchNumber ? 'border-medstore-teal bg-teal-50' : 'border-gray-100 hover:border-gray-200'}`}>
+                  <div className="text-[10px] font-mono font-bold text-gray-400">{b.batchNumber}</div>
+                  <div className="font-bold text-gray-900">{b.quantity} <span className="text-[10px] font-normal text-gray-500">left</span></div>
+                </button>
+              ))
+            )}
           </div>
         </div>
       )}

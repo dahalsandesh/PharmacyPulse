@@ -295,12 +295,7 @@ const NewSale = () => {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-bold text-gray-900">Point of Sale</h1>
-          <p className="text-xs text-gray-500">
-            FEFO expiry-safe billing • {vatEnabled ? 'VAT Tax Invoice Mode' : 'Estimate Slip Mode (non-IRD)'}
-          </p>
-        </div>
+        <h1 className="text-xl font-bold text-gray-900">Point of Sale</h1>
         {ef.estimates !== false && (
           <button
             type="button"

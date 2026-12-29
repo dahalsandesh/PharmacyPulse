@@ -1,4 +1,3 @@
-import ActivityLogSection from '@/components/ActivityLogSection';
 import SaleDetailModal from '@/components/SaleDetailModal';
 import { t } from '@/utils/i18n';
 import React, { useState } from 'react';
@@ -8,7 +7,6 @@ import dayjs from 'dayjs';
 import { 
   TrendingUp, 
   TrendingDown, 
-  Search, 
   AlertTriangle, 
   X,
   ArrowRight,
@@ -54,8 +52,8 @@ const Dashboard = () => {
   const stockHealth = data?.data?.stockHealth || {};
   const recentSales = data?.data?.recentSales || [];
 
-  const totalExpiring = alerts.expiry?.expired + alerts.expiry?.days30;
-  const isAlertVisible = showAlerts && (totalExpiring > 0 || alerts.lowStock > 0);
+  const totalExpiring = (alerts.expiry?.expired || 0) + (alerts.expiry?.days30 || 0);
+  const isAlertVisible = showAlerts && (totalExpiring > 0 || (alerts.lowStock || 0) > 0);
 
   // Recharts Data Transformation
   const healthData = [
@@ -112,7 +110,7 @@ const Dashboard = () => {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         <div className="lg:col-span-1 bg-white rounded-xl border border-medstore-border card-shadow p-5 flex flex-col justify-center space-y-3">
           <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Quick Actions</h3>
-          <Button fullWidth onClick={() => navigate('/sales/new')} className="justify-start h-11">
+          <Button fullWidth onClick={() => navigate('/sales')} className="justify-start h-11">
             <ShoppingCart size={18} className="mr-3" /> {t('New Sale')}
           </Button>
           <Button fullWidth variant="secondary" onClick={() => navigate('/purchases')} className="justify-start h-11">
@@ -127,8 +125,8 @@ const Dashboard = () => {
           <StatCard 
             title="Today's sales"
             value={formatNPR(summary.revenue)}
-            subValue={`+${summary.revenueChange || 0}% vs yesterday`}
-            subValuePositive={summary.revenueChange >= 0}
+            subValue={`${(summary.revenueChange || 0) >= 0 ? '+' : ''}${summary.revenueChange || 0}% vs yesterday`}
+            subValuePositive={(summary.revenueChange || 0) >= 0}
             topColor="bg-medstore-teal"
           />
           <StatCard 
@@ -157,7 +155,7 @@ const Dashboard = () => {
               <span className="w-2 h-2 rounded-full bg-red-500 mr-2"></span>
               Expiring Medicines
             </h2>
-            <button className="text-sm font-medium text-medstore-teal hover:text-medstore-teal-hover">View All</button>
+            <button type="button" onClick={() => navigate('/medicines?filter=expiring')} className="text-sm font-medium text-medstore-teal hover:text-medstore-teal-hover">View All</button>
           </div>
           <div className="flex-1 p-0 overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
@@ -177,11 +175,11 @@ const Dashboard = () => {
                     <td colSpan="6" className="py-8 text-center text-gray-400">No batches expiring soon</td>
                  </tr> 
                 ) : (
-                  alerts.expiringBatches?.slice(0, 5).map((batch, i) => {
-                    const status = batch.expiryStatus;
-                    const isUrgent = status.urgent;
+                  alerts.expiringBatches?.slice(0, 5).map((batch) => {
+                    const status = batch.expiryStatus || { color: 'amber', label: 'Expiring', urgent: false };
+                    const isUrgent = Boolean(status.urgent);
                     return (
-                      <tr key={batch._id} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors">
+                      <tr key={batch._id} className={`border-b border-gray-50 transition-colors ${isUrgent ? 'bg-red-50/40 hover:bg-red-50/70' : 'hover:bg-gray-50/50'}`}>
                         <td className="py-3 px-5 font-medium text-gray-900">{batch.medicineId?.name}</td>
                         <td className="py-3 px-3 text-gray-500">{batch.batchNumber}</td>
                         <td className="py-3 px-3 text-right font-medium">{batch.quantity}</td>
@@ -190,7 +188,12 @@ const Dashboard = () => {
                            <Badge color={status.color}>{status.label}</Badge>
                         </td>
                         <td className="py-3 px-5 text-right">
-                          <Button variant={isUrgent ? 'danger' : 'ghostTeal'} size="sm" className={isUrgent ? 'h-7 text-xs px-2' : 'h-7 text-xs px-2'}>
+                          <Button
+                            variant={isUrgent ? 'danger' : 'ghostTeal'}
+                            size="sm"
+                            onClick={() => navigate(isUrgent ? '/damage' : '/medicines?filter=expiring')}
+                            className="h-7 text-xs px-2"
+                          >
                             {isUrgent ? 'Write Off' : 'View'}
                           </Button>
                         </td>
@@ -297,8 +300,6 @@ const Dashboard = () => {
           </table>
         </div>
       </div>
-
-      <ActivityLogSection />
 
       <SaleDetailModal saleId={selectedSaleId} onClose={() => setSelectedSaleId(null)} />
     </div>

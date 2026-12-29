@@ -294,7 +294,7 @@ const Form = ({ initial }) => {
             </div>
           )}
           <div className="mt-1 text-center text-[10px] font-semibold text-gray-600">
-            {bs.vatEnabled ? 'TAX INVOICE #INV-0001' : 'ESTIMATE SLIP #EST-0001'}
+            {bs.vatEnabled ? 'TAX INVOICE #INV-0001' : 'BILL #INV-0001'}
           </div>
           <div className="my-3 border-t border-dashed border-gray-300" />
           <div className="flex justify-between"><span>Paracetamol 500mg x10</span><span>20.00</span></div>

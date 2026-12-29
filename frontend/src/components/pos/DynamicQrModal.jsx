@@ -84,16 +84,22 @@ export default function DynamicQrModal({
   const [copied, setCopied] = useState(false);
   const bs = brand?.billingSettings || {};
   const channel = resolvePaymentChannel(paymentMethod, bs, brand?.appName || 'PharmacyPulse');
+  const hasRealEmvco =
+    (paymentMethod === 'qr' || paymentMethod === 'split') &&
+    String(bs.qrMerchantCode || '').trim().startsWith('000201');
+  const hasRealQr = Boolean(channel.qrImage) || hasRealEmvco;
 
-  const fallbackPayload = buildDynamicPaymentQrPayload({
-    storeName: bs.bankAccountName || brand?.appName || 'PharmacyPulse',
-    merchantCode: paymentMethod === 'qr' || paymentMethod === 'split' ? bs.qrMerchantCode : '',
-    providerLabel: channel.providerLabel,
-    bankAccountNumber: channel.accountId || bs.bankAccountNumber,
-    autoFillRemarks: bs.qrAutoFillRemarks ?? true,
-    amountNpr,
-    reference,
-  });
+  const dynamicPayload = hasRealEmvco
+    ? buildDynamicPaymentQrPayload({
+        storeName: bs.bankAccountName || brand?.businessName || brand?.appName || 'PharmacyPulse',
+        merchantCode: bs.qrMerchantCode,
+        providerLabel: channel.providerLabel,
+        bankAccountNumber: channel.accountId || bs.bankAccountNumber,
+        autoFillRemarks: bs.qrAutoFillRemarks ?? true,
+        amountNpr,
+        reference,
+      })
+    : '';
 
   const handleCopy = async () => {
     if (!channel.accountId) return;
@@ -119,16 +125,35 @@ export default function DynamicQrModal({
         </div>
 
         {channel.qrImage ? (
-          <img
-            src={channel.qrImage}
-            alt={`${channel.label} QR`}
-            className="h-56 w-56 rounded-xl border border-gray-200 bg-white object-contain p-2 shadow-sm"
-          />
+          <div className="space-y-1.5">
+            <img
+              src={channel.qrImage}
+              alt={`${channel.label} QR`}
+              className="mx-auto h-56 w-56 rounded-xl border border-gray-200 bg-white object-contain p-2 shadow-sm"
+            />
+            <div className="text-[11px] font-medium text-amber-800">
+              Static QR — customer enters <strong>{formatNPR(amountNpr)}</strong> manually
+            </div>
+          </div>
+        ) : hasRealEmvco ? (
+          <div className="space-y-1.5">
+            <QrImage value={dynamicPayload} size={220} alt={`${channel.label} Dynamic QR`} />
+            <div className="text-[11px] font-medium text-emerald-700">
+              Dynamic NepalQR — amount &amp; reference pre-filled
+            </div>
+          </div>
         ) : (
-          <QrImage value={fallbackPayload} size={220} alt={`${channel.label} QR`} />
+          <div className="w-full rounded-xl border border-dashed border-amber-300 bg-amber-50/70 px-4 py-4 text-xs text-amber-900">
+            <p className="font-semibold">No {channel.label} QR configured yet</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-amber-800">
+              {paymentMethod === 'qr' || paymentMethod === 'split'
+                ? 'Paste your real Fonepay/NepalQR code (starts with 000201…) in Settings & Billing for auto-filled amount QR.'
+                : `Upload your real ${channel.label} QR image (or ID number) in Settings & Billing.`}
+            </p>
+          </div>
         )}
 
-        {channel.accountId ? (
+        {channel.accountId && (
           <div className="flex w-full items-center justify-between gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-left">
             <div className="min-w-0">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
@@ -145,14 +170,10 @@ export default function DynamicQrModal({
               {copied ? 'Copied' : 'Copy'}
             </button>
           </div>
-        ) : (
-          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-            Tip: Add your {channel.label} ID / QR image in <strong>Settings & Billing</strong> so customers see your exact payment details.
-          </p>
         )}
 
         <p className="text-xs text-gray-500">
-          {channel.hint}
+          {hasRealQr ? channel.hint : 'Verify receipt on your phone/SMS before confirming.'}
           <br />
           <span className="font-mono text-[11px]">Ref: {reference}</span>
         </p>

@@ -14,8 +14,9 @@ export default function ThermalSlipModal({ bill, brand, onClose }) {
   if (!bill) return null;
 
   const bs = brand?.billingSettings || {};
-  const isEstimate = bill.isEstimate || bill.billType === 'estimate' || !bill.vatEnabled;
-  const docLabel = isEstimate ? 'ESTIMATE SLIP' : 'TAX INVOICE';
+  const isQuoteOnly = !bill.invoice && (Boolean(bill.estimateNumber) || bill.billType === 'estimate');
+  const isNonVat = isQuoteOnly || !bill.vatEnabled;
+  const docLabel = bill.vatEnabled && !isQuoteOnly ? 'TAX INVOICE' : isQuoteOnly ? 'ESTIMATE SLIP' : 'BILL';
   const docNo = bill.invoice || bill.estimateNumber || '';
   const dual = adToBsParts(bill.dateRaw || new Date());
   const totalAmount = Number(bill.total ?? bill.totalAmount ?? 0);
@@ -24,11 +25,14 @@ export default function ThermalSlipModal({ bill, brand, onClose }) {
   const taxAmount = Number(bill.taxAmount ?? bill.gst ?? 0);
   const digitalAmount = Number(bill.digitalAmount || 0);
   const showPanOnBill = Boolean(bs.showPanOnBill) && Boolean(brand?.pan);
-  const showQrOnBill = bs.showQrOnBill !== false && digitalAmount > 0;
+  const hasRealEmvco =
+    (!bill.payment || ['qr', 'split'].includes(String(bill.payment).toLowerCase())) &&
+    String(bs.qrMerchantCode || '').trim().startsWith('000201');
+  const showQrOnBill = bs.showQrOnBill !== false && digitalAmount > 0 && (Boolean(payChannel.qrImage) || hasRealEmvco || Boolean(payChannel.accountId));
   const payChannel = resolvePaymentChannel(bill.payment === 'split' ? 'qr' : bill.payment, bs, brand?.appName);
   const disclaimer =
     bill.taxDisclaimer ||
-    (isEstimate ? bs.estimateDisclaimer || DEFAULT_ESTIMATE_DISCLAIMER : getActiveDisclaimer(bs, false));
+    (isNonVat ? bs.estimateDisclaimer || DEFAULT_ESTIMATE_DISCLAIMER : getActiveDisclaimer(bs, false));
 
   const waHref = `https://wa.me/?text=${encodeURIComponent(buildWhatsappText(bill, brand))}`;
 
@@ -134,10 +138,10 @@ export default function ThermalSlipModal({ bill, brand, onClose }) {
             <div className="mt-3 flex flex-col items-center">
               {payChannel.qrImage ? (
                 <img src={payChannel.qrImage} alt={payChannel.label} className="h-24 w-24 rounded border border-gray-200 bg-white object-contain p-1" />
-              ) : (
+              ) : hasRealEmvco ? (
                 <QrImage
                   value={buildDynamicPaymentQrPayload({
-                    storeName: bs.bankAccountName || brand?.appName || 'PharmacyPulse',
+                    storeName: bs.bankAccountName || brand?.businessName || brand?.appName || 'PharmacyPulse',
                     merchantCode: bs.qrMerchantCode,
                     providerLabel: payChannel.providerLabel,
                     bankAccountNumber: payChannel.accountId || bs.bankAccountNumber,
@@ -148,7 +152,7 @@ export default function ThermalSlipModal({ bill, brand, onClose }) {
                   size={84}
                   alt="Receipt QR"
                 />
-              )}
+              ) : null}
               <span className="mt-1 text-[9px] text-gray-500">
                 {payChannel.label}{payChannel.accountId ? ` · ${payChannel.accountId}` : ''}
               </span>

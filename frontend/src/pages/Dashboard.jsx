@@ -13,22 +13,24 @@ import {
   ShoppingCart,
   PackagePlus,
   ClipboardX,
+  Banknote,
+  Package,
+  Receipt,
+  CheckCircle2,
 } from 'lucide-react';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
-} from 'recharts';
 import api from '@/services/api';
 import { formatNPR, formatDate } from '@/utils/formatters';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
+
+function getGreeting() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
 
 const Dashboard = () => {
   const [selectedSaleId, setSelectedSaleId] = useState(null);
@@ -57,8 +59,17 @@ const Dashboard = () => {
 
   if (isLoading) {
     return (
-      <div className="flex h-64 items-center justify-center text-sm text-gray-500">
-        Loading workspace...
+      <div className="space-y-5 pb-10">
+        <div className="h-12 w-56 animate-pulse rounded-lg bg-gray-200/70" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-28 animate-pulse rounded-2xl bg-white card-shadow" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
+          <div className="h-64 animate-pulse rounded-2xl bg-white card-shadow lg:col-span-3" />
+          <div className="h-64 animate-pulse rounded-2xl bg-white card-shadow lg:col-span-2" />
+        </div>
       </div>
     );
   }
@@ -83,38 +94,35 @@ const Dashboard = () => {
   const revenueChange = summary.revenueChange || 0;
   const marginPct = summary.revenue ? Math.round(((summary.profit || 0) / summary.revenue) * 100) : 0;
 
-  const healthData = [
-    { name: 'Normal', value: stockHealth.normal || 0, color: '#10B981' },
-    { name: 'High', value: stockHealth.high || 0, color: '#3B82F6' },
-    { name: 'Overstock', value: stockHealth.overstock || 0, color: '#8B5CF6' },
-    { name: 'Low', value: stockHealth.low || 0, color: '#F59E0B' },
-    { name: 'Critical', value: stockHealth.critical || 0, color: '#EF4444' },
-    { name: 'Out', value: stockHealth.out_of_stock || 0, color: '#991B1B' },
-  ].filter((d) => d.value > 0);
+  const firstName = (user?.name || '').split(' ')[0];
+
+  const healthRows = [
+    { name: 'Healthy', value: stockHealth.normal || 0, bar: 'bg-emerald-500', dot: 'bg-emerald-500' },
+    { name: 'High / Over', value: (stockHealth.high || 0) + (stockHealth.overstock || 0), bar: 'bg-blue-500', dot: 'bg-blue-500' },
+    { name: 'Low Stock', value: stockHealth.low || 0, bar: 'bg-amber-500', dot: 'bg-amber-500' },
+    { name: 'Critical', value: stockHealth.critical || 0, bar: 'bg-orange-500', dot: 'bg-orange-500' },
+    { name: 'Out of Stock', value: stockHealth.out_of_stock || 0, bar: 'bg-red-500', dot: 'bg-red-500' },
+  ];
+  const totalTracked = healthRows.reduce((sum, r) => sum + r.value, 0);
 
   return (
     <div className="space-y-5 pb-10">
-      {/* Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Executive Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-gray-900">
-            {t('Dashboard')}
+            {getGreeting()}{firstName ? `, ${firstName}` : ''}
           </h1>
           <p className="mt-0.5 text-xs font-medium text-gray-500">
             {formatDate(new Date())}
-            {user?.pharmacyId?.address ? ` · ${user.pharmacyId.address}` : ''}
+            {user?.pharmacyId?.name ? ` · ${user.pharmacyId.name}` : ''}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {showMargin && (
             <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => navigate('/purchases')}
-                className="bg-white"
-              >
+              <Button variant="outline" size="sm" onClick={() => navigate('/purchases')} className="bg-white">
                 <PackagePlus size={15} className="mr-1.5 text-teal-700" />
                 Intake
               </Button>
@@ -136,7 +144,7 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Compact Actionable Alert Strip */}
+      {/* Actionable Alert Strip (only when attention needed) */}
       {isAlertVisible && (
         <div
           className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium ${
@@ -147,7 +155,7 @@ const Dashboard = () => {
         >
           <div className="flex items-center gap-2.5">
             <AlertTriangle
-              size={16}
+              size={15}
               className={expiredCount > 0 ? 'shrink-0 text-red-600' : 'shrink-0 text-amber-600'}
             />
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
@@ -158,7 +166,7 @@ const Dashboard = () => {
               )}
               {soon30Count > 0 && (
                 <span>
-                  <strong className="font-bold">{soon30Count}</strong> expiring within 30d
+                  <strong className="font-bold">{soon30Count}</strong> expiring in 30d
                 </span>
               )}
               {lowStockCount > 0 && (
@@ -180,28 +188,31 @@ const Dashboard = () => {
             <button
               type="button"
               onClick={() => setShowAlerts(false)}
-              className="rounded p-0.5 opacity-70 hover:opacity-100"
+              className="rounded p-0.5 opacity-60 hover:opacity-100"
               aria-label="Dismiss alert"
             >
-              <X size={15} />
+              <X size={14} />
             </button>
           </div>
         </div>
       )}
 
-      {/* Clean 3-Card Summary Row */}
+      {/* 3-Card Hero Summary Row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <MetricCard
           label="Today's Sales"
           value={formatNPR(summary.revenue || 0)}
-          accent="bg-teal-600"
+          icon={<Banknote size={18} className="text-teal-700" />}
+          iconBg="bg-teal-50"
           meta={
             <span
-              className={`inline-flex items-center gap-1 text-xs font-medium ${
-                revenueChange >= 0 ? 'text-emerald-700' : 'text-red-600'
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                revenueChange >= 0
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'bg-red-50 text-red-700'
               }`}
             >
-              {revenueChange >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
+              {revenueChange >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
               {revenueChange >= 0 ? `+${revenueChange}%` : `${revenueChange}%`} vs yesterday
             </span>
           }
@@ -211,10 +222,11 @@ const Dashboard = () => {
           <MetricCard
             label="Net Margin"
             value={formatNPR(summary.profit || 0)}
-            accent="bg-emerald-600"
-            badge={
+            icon={<TrendingUp size={18} className="text-emerald-700" />}
+            iconBg="bg-emerald-50"
+            meta={
               <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
                   marginPct >= 15
                     ? 'bg-emerald-50 text-emerald-700'
                     : marginPct > 0
@@ -222,16 +234,16 @@ const Dashboard = () => {
                       : 'bg-gray-100 text-gray-600'
                 }`}
               >
-                {marginPct}%
+                {marginPct}% gross margin
               </span>
             }
-            meta={<span className="text-xs text-gray-500">Gross profit today</span>}
           />
         ) : (
           <MetricCard
             label="Bills Issued"
             value={summary.salesCount || 0}
-            accent="bg-emerald-600"
+            icon={<Receipt size={18} className="text-emerald-700" />}
+            iconBg="bg-emerald-50"
             meta={<span className="text-xs text-gray-500">Completed today</span>}
           />
         )}
@@ -239,18 +251,19 @@ const Dashboard = () => {
         <MetricCard
           label="Units Sold"
           value={summary.itemsSold || 0}
-          accent="bg-blue-600"
+          icon={<Package size={18} className="text-blue-700" />}
+          iconBg="bg-blue-50"
           meta={
-            <span className="text-xs text-gray-500">
-              {summary.salesCount || 0} transaction{summary.salesCount === 1 ? '' : 's'}
+            <span className="text-xs font-medium text-gray-500 tabular-nums">
+              Across {summary.salesCount || 0} bill{summary.salesCount === 1 ? '' : 's'}
             </span>
           }
         />
       </div>
 
-      {/* Main Split: Expiring Medicines + Stock Health */}
+      {/* Main Command Grid: Expiring Attention + Stock Health */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
-        <section className="flex flex-col overflow-hidden rounded-xl border border-medstore-border bg-white card-shadow lg:col-span-3">
+        <section className="flex flex-col overflow-hidden rounded-2xl border border-medstore-border bg-white card-shadow lg:col-span-3">
           <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3.5">
             <h2 className="flex items-center gap-2 font-display text-sm font-bold text-gray-900">
               <span className={`h-2 w-2 rounded-full ${totalUrgentExpiry > 0 ? 'bg-red-500' : 'bg-emerald-500'}`} />
@@ -279,8 +292,9 @@ const Dashboard = () => {
               <tbody>
                 {!alerts.expiringBatches?.length ? (
                   <tr>
-                    <td colSpan="6" className="py-10 text-center text-xs text-gray-500">
-                      All active batches are healthy.
+                    <td colSpan="6" className="py-12 text-center">
+                      <CheckCircle2 size={24} className="mx-auto mb-2 text-emerald-500" />
+                      <div className="text-xs font-medium text-gray-700">All active batches are healthy</div>
                     </td>
                   </tr>
                 ) : (
@@ -320,64 +334,53 @@ const Dashboard = () => {
           </div>
         </section>
 
-        <section className="flex flex-col rounded-xl border border-medstore-border bg-white p-5 card-shadow lg:col-span-2">
-          <div className="mb-3 flex items-center justify-between">
+        <section className="flex flex-col rounded-2xl border border-medstore-border bg-white p-5 card-shadow lg:col-span-2">
+          <div className="mb-4 flex items-center justify-between">
             <h2 className="font-display text-sm font-bold text-gray-900">Stock Health</h2>
             <button
               type="button"
               onClick={() => navigate('/medicines?filter=low')}
               className="text-xs font-semibold text-teal-700 hover:underline"
             >
-              Low stock
+              {totalTracked} items
             </button>
           </div>
 
-          <div className="h-40 w-full">
-            {healthData.length === 0 ? (
-              <div className="flex h-full items-center justify-center text-xs text-gray-400">
-                No inventory data yet
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={healthData} layout="vertical" margin={{ top: 0, right: 12, bottom: 0, left: 0 }}>
-                  <XAxis type="number" hide />
-                  <YAxis
-                    dataKey="name"
-                    type="category"
-                    width={64}
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 11, fill: '#4B5563' }}
-                  />
-                  <Tooltip
-                    cursor={{ fill: '#F3F7F7' }}
-                    contentStyle={{
-                      borderRadius: '8px',
-                      border: '1px solid #DCE6E6',
-                      fontSize: '12px',
-                    }}
-                  />
-                  <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={16}>
-                    {healthData.map((entry, idx) => (
-                      <Cell key={`cell-${idx}`} fill={entry.color} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            )}
+          <div className="space-y-3">
+            {healthRows.map((row) => {
+              const pct = totalTracked > 0 ? Math.round((row.value / totalTracked) * 100) : 0;
+              return (
+                <div key={row.name} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="flex items-center gap-2 font-medium text-gray-700">
+                      <span className={`h-2 w-2 rounded-full ${row.dot}`} />
+                      {row.name}
+                    </span>
+                    <span className="font-semibold tabular-nums text-gray-900">
+                      {row.value} <span className="font-normal text-gray-400">({pct}%)</span>
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${row.bar}`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
-          <div className="mt-3 flex-1 border-t border-gray-100 pt-3">
+          <div className="mt-5 flex-1 border-t border-gray-100 pt-3.5">
             <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
               Needs Restock
             </h3>
             <div className="space-y-1.5">
               {!alerts.lowStockMedicines?.length ? (
-                <div className="text-xs text-gray-500">No critical items right now.</div>
+                <div className="text-xs text-gray-500">Stock levels look good.</div>
               ) : (
                 alerts.lowStockMedicines.slice(0, 3).map((item) => {
-                  const dotColor =
-                    item.stockStatus?.color === 'red' ? 'bg-red-500' : 'bg-amber-500';
+                  const dotColor = item.stockStatus?.color === 'red' ? 'bg-red-500' : 'bg-amber-500';
                   return (
                     <div
                       key={item._id}
@@ -400,7 +403,7 @@ const Dashboard = () => {
       </div>
 
       {/* Recent Sales */}
-      <section className="overflow-hidden rounded-xl border border-medstore-border bg-white card-shadow">
+      <section className="overflow-hidden rounded-2xl border border-medstore-border bg-white card-shadow">
         <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3.5">
           <h2 className="font-display text-sm font-bold text-gray-900">Recent Sales</h2>
           <button
@@ -415,7 +418,7 @@ const Dashboard = () => {
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-gray-100 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                <th className="px-5 py-2.5">Invoice</th>
+                <th className="px-5 py-2.5">Bill No</th>
                 <th className="px-4 py-2.5">Time</th>
                 <th className="px-4 py-2.5">Items</th>
                 <th className="px-4 py-2.5 text-right">Amount</th>
@@ -435,7 +438,7 @@ const Dashboard = () => {
                   <td className="px-4 py-2.5 text-xs text-gray-600">
                     {dayjs(sale.saleDate).format('hh:mm A')}
                   </td>
-                  <td className="px-4 py-2.5 text-xs text-gray-600 tabular-nums">
+                  <td className="px-4 py-2.5 text-xs tabular-nums text-gray-600">
                     {sale.itemCount} {sale.itemCount === 1 ? 'item' : 'items'}
                   </td>
                   <td className="px-4 py-2.5 text-right text-sm font-semibold tabular-nums text-gray-900">
@@ -444,15 +447,13 @@ const Dashboard = () => {
                   <td className="px-4 py-2.5 text-center">
                     <Badge
                       color={
-                        sale.paymentMethod === 'cash'
+                        sale.paymentMethod === 'cash' || sale.paymentMethod === 'esewa'
                           ? 'green'
-                          : sale.paymentMethod === 'esewa'
-                            ? 'green'
-                            : sale.paymentMethod === 'khalti'
-                              ? 'purple'
-                              : sale.paymentMethod === 'qr'
-                                ? 'blue'
-                                : 'gray'
+                          : sale.paymentMethod === 'khalti'
+                            ? 'purple'
+                            : sale.paymentMethod === 'qr'
+                              ? 'blue'
+                              : 'gray'
                       }
                       className="px-2 py-0.5 text-[10px] uppercase tracking-wider"
                     >
@@ -472,8 +473,9 @@ const Dashboard = () => {
               ))}
               {recentSales.length === 0 && (
                 <tr>
-                  <td colSpan="6" className="py-10 text-center text-xs text-gray-500">
-                    No sales recorded today.
+                  <td colSpan="6" className="py-12 text-center">
+                    <Receipt size={24} className="mx-auto mb-2 text-gray-300" />
+                    <div className="text-xs font-medium text-gray-600">No sales recorded yet today</div>
                   </td>
                 </tr>
               )}
@@ -487,18 +489,21 @@ const Dashboard = () => {
   );
 };
 
-function MetricCard({ label, value, badge, meta, accent }) {
+function MetricCard({ label, value, icon, iconBg, meta }) {
   return (
-    <div className="relative overflow-hidden rounded-xl border border-medstore-border bg-white p-5 card-shadow">
-      <div className={`absolute left-0 right-0 top-0 h-[3px] ${accent}`} />
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">{label}</span>
-        {badge}
+    <div className="rounded-2xl border border-medstore-border bg-white p-5 card-shadow transition hover:border-teal-200">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">{label}</span>
+          <div className="mt-1.5 font-display text-2xl font-bold tracking-tight tabular-nums text-gray-900 sm:text-[28px]">
+            {value}
+          </div>
+        </div>
+        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${iconBg}`}>
+          {icon}
+        </div>
       </div>
-      <div className="mt-2 font-display text-2xl font-bold tracking-tight tabular-nums text-gray-900 sm:text-[26px]">
-        {value}
-      </div>
-      {meta && <div className="mt-2">{meta}</div>}
+      {meta && <div className="mt-3">{meta}</div>}
     </div>
   );
 }

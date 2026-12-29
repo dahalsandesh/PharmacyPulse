@@ -18,10 +18,12 @@ export function escHtml(v) {
 }
 
 export function buildWhatsappText(bill, brand = {}) {
-  const isEstimate = bill.billType === 'estimate' || bill.isEstimate || !bill.vatEnabled;
-  const title = isEstimate
-    ? `Estimate Slip #${bill.invoice || bill.estimateNumber || ''}`
-    : `Tax Invoice #${bill.invoice || ''}`;
+  const isQuoteOnly = !bill.invoice && (Boolean(bill.estimateNumber) || bill.billType === 'estimate');
+  const title = bill.vatEnabled && !isQuoteOnly
+    ? `Tax Invoice #${bill.invoice || ''}`
+    : isQuoteOnly
+      ? `Estimate #${bill.estimateNumber || ''}`
+      : `Bill #${bill.invoice || ''}`;
   const shopName = bill.pharmacy || brand.businessName || brand.appName || 'PharmacyPulse';
   const disclaimer = bill.taxDisclaimer || getActiveDisclaimer(brand.billingSettings, bill.isEstimate);
 
@@ -46,12 +48,13 @@ export function buildWhatsappText(bill, brand = {}) {
 
 export function buildReceiptHtml(bill, brand = {}, paperWidth = '80mm') {
   const billingSettings = brand.billingSettings || {};
-  const isEstimate = bill.isEstimate || bill.billType === 'estimate' || !bill.vatEnabled;
-  const docLabel = isEstimate ? 'ESTIMATE SLIP' : 'TAX INVOICE';
+  const isQuoteOnly = !bill.invoice && (Boolean(bill.estimateNumber) || bill.billType === 'estimate');
+  const isNonVat = isQuoteOnly || !bill.vatEnabled;
+  const docLabel = bill.vatEnabled && !isQuoteOnly ? 'TAX INVOICE' : isQuoteOnly ? 'ESTIMATE SLIP' : 'BILL';
   const docNumber = bill.invoice || bill.estimateNumber || '';
   const dual = adToBsParts(bill.dateRaw || new Date());
   const widthCss = paperWidth === '58mm' ? '52mm' : '72mm';
-  const disclaimer = bill.taxDisclaimer || (isEstimate
+  const disclaimer = bill.taxDisclaimer || (isNonVat
     ? (billingSettings.estimateDisclaimer || DEFAULT_ESTIMATE_DISCLAIMER)
     : getActiveDisclaimer(billingSettings, false));
 

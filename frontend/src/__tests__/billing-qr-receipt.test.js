@@ -73,6 +73,24 @@ describe('Receipt HTML security, non-IRD note, and WhatsApp share', () => {
     expect(html).toContain('font-size: 9px');
   });
 
+  it('renders completed non-VAT sales as clean BILL # with quiet disclaimer below', () => {
+    const html = buildReceiptHtml(
+      {
+        invoice: 'INV-0001',
+        billType: 'estimate',
+        items: [{ medicineName: 'Paracetamol 500mg', quantity: 10, unitPrice: 2 }],
+        subtotal: 20,
+        discount: 0,
+        total: 20,
+        vatEnabled: false,
+      },
+      { businessName: 'City Pharma', billingSettings: { vatEnabled: false } },
+    );
+    expect(html).toContain('BILL #INV-0001');
+    expect(html).not.toContain('ESTIMATE SLIP');
+    expect(html).toContain(escHtml(DEFAULT_ESTIMATE_DISCLAIMER));
+  });
+
   it('formats WhatsApp estimate message cleanly with disclaimer', () => {
     const text = buildWhatsappText(
       {

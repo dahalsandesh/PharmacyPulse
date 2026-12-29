@@ -221,7 +221,7 @@ export default function PosCartPanel({
           {totals.discount > 0 && <div className="flex justify-between text-red-600"><span>Discount</span><span className="font-mono">-{formatNPR(totals.discount)}</span></div>}
           {vatEnabled && totals.taxAmount > 0 && <div className="flex justify-between text-emerald-700"><span>VAT (13%)</span><span className="font-mono">{formatNPR(totals.taxAmount)}</span></div>}
           <div className="flex items-baseline justify-between border-t border-gray-200 pt-1.5 text-sm font-bold text-gray-900">
-            <span>{vatEnabled ? 'Total (Tax Invoice)' : 'Total (Estimate)'}</span>
+            <span>{vatEnabled ? 'Total (incl. VAT)' : 'Total'}</span>
             <span className="text-lg font-extrabold text-teal-800 tabular-nums">{formatNPR(totals.total)}</span>
           </div>
         </div>

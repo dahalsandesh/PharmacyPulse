@@ -1,4 +1,6 @@
-import React from 'react';
+import { t } from '@/utils/i18n';
+import React, { useState } from 'react';
+import ChangePasswordModal from '@/components/ChangePasswordModal';
 import { useAuthStore } from '@/stores/authStore';
 import { User, Building2, Mail, Shield, ShieldCheck, MapPin, Phone } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
@@ -7,6 +9,7 @@ import { formatDate } from '@/utils/formatters';
 
 const Profile = () => {
   const { user } = useAuthStore();
+  const [changingPassword, setChangingPassword] = useState(false);
   
   if (!user) return null;
 
@@ -63,7 +66,7 @@ const Profile = () => {
             <div className="pt-3 flex flex-col sm:flex-row sm:justify-between">
               <dt className="text-gray-500 font-medium w-1/3">Security</dt>
               <dd className="mt-1 sm:mt-0">
-                <Button variant="outline" size="sm" className="h-8">Change Password</Button>
+                <Button variant="outline" size="sm" className="h-8" onClick={() => setChangingPassword(true)}>Change Password</Button>
               </dd>
             </div>
           </dl>
@@ -85,11 +88,11 @@ const Profile = () => {
                   <dd className="text-gray-900 mt-1 sm:mt-0 font-medium">{user.pharmacyId.name}</dd>
                 </div>
                 <div className="pt-3 flex flex-col sm:flex-row justify-between">
-                  <dt className="flex items-center text-gray-500 font-medium"><MapPin size={14} className="mr-2" /> Address</dt>
+                  <dt className="flex items-center text-gray-500 font-medium"><MapPin size={14} className="mr-2" /> {t('Address')}</dt>
                   <dd className="text-gray-900 font-medium text-right sm:text-left">{user.pharmacyId.address || '—'}</dd>
                 </div>
                 <div className="pt-3 flex flex-col sm:flex-row justify-between">
-                  <dt className="flex items-center text-gray-500 font-medium"><Phone size={14} className="mr-2" /> Phone</dt>
+                  <dt className="flex items-center text-gray-500 font-medium"><Phone size={14} className="mr-2" /> {t('Phone')}</dt>
                   <dd className="text-gray-900 font-medium">{user.pharmacyId.phone || '—'}</dd>
                 </div>
               </dl>
@@ -97,6 +100,8 @@ const Profile = () => {
           </div>
         )}
       </div>
+
+      <ChangePasswordModal isOpen={changingPassword} onClose={() => setChangingPassword(false)} />
     </div>
   );
 };

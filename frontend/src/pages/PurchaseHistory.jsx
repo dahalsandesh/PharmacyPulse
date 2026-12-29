@@ -1,3 +1,5 @@
+import { TableView } from '@/components/ui/TableView';
+import { t } from '@/utils/i18n';
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { PackageSearch, Search, FileText, Undo2, Plus, Trash2, CheckCircle, Pencil } from 'lucide-react';
@@ -71,7 +73,7 @@ const AddPurchaseForm = ({ onSuccess, medicines }) => {
         {errors.medicineId && <p className="text-[10px] text-red-500">{errors.medicineId.message}</p>}
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <label className="text-xs font-bold text-gray-500 uppercase">Batch Number</label>
@@ -84,13 +86,13 @@ const AddPurchaseForm = ({ onSuccess, medicines }) => {
           <input type="month" {...register('expiryDate', { required: true })} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-4 py-2 outline-none focus:ring-2 focus:ring-medstore-teal" />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input label="Intake Quantity (Packs/Units)" type="number" {...register('quantity', { required: true, min: 1 })} />
         <Input label="Unit Cost (NPR)" type="number" step="0.01" {...register('purchasePrice', { required: true, min: 0 })} />
       </div>
 
       <div className="flex justify-end pt-4 space-x-3 border-t border-gray-100 mt-4">
-        <Button type="button" variant="outline" onClick={onSuccess}>Cancel</Button>
+        <Button type="button" variant="outline" onClick={onSuccess}>{t('Cancel')}</Button>
         <Button type="submit" isLoading={mutation.isPending}>
           <CheckCircle size={16} className="mr-2" /> Save Purchase
         </Button>
@@ -133,20 +135,20 @@ const EditPurchaseForm = ({ batch, onSuccess }) => {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 p-1">
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input label="Batch Number" {...register('batchNumber', { required: true })} />
         <div className="space-y-1.5">
           <label className="text-sm font-medium text-gray-700">Expiry Month</label>
           <input type="month" {...register('expiryDate', { required: true })} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-4 py-2 outline-none focus:ring-2 focus:ring-medstore-teal" />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input label="Current Quantity" type="number" {...register('quantity', { required: true, min: 0 })} />
         <Input label="Unit Cost (NPR)" type="number" step="0.01" {...register('purchasePrice', { required: true, min: 0 })} />
       </div>
 
       <div className="flex justify-end pt-4 space-x-3 border-t border-gray-100 mt-4">
-        <Button type="button" variant="outline" onClick={onSuccess}>Cancel</Button>
+        <Button type="button" variant="outline" onClick={onSuccess}>{t('Cancel')}</Button>
         <Button type="submit" isLoading={mutation.isPending}>
           <CheckCircle size={16} className="mr-2" /> Update Purchase
         </Button>
@@ -163,7 +165,7 @@ const PurchaseHistory = () => {
   
   const { data: purchaseData, isLoading } = useQuery({
     queryKey: ['purchaseHistory'],
-    queryFn: () => api.get('/stock/history'),
+    queryFn: () => api.get('/stock/history?limit=1000'),
   });
 
   const { data: medicinesData } = useQuery({
@@ -226,10 +228,11 @@ const PurchaseHistory = () => {
           <div className="p-8 text-center text-gray-400">Loading purchase history...</div>
         ) : (
           <div className="overflow-x-auto flex-1">
-            <table className="w-full text-left border-collapse text-sm">
+            <TableView>
+<table className="w-full text-left border-collapse text-sm">
               <thead className="sticky top-0 bg-white z-10 shadow-sm">
                 <tr className="bg-gray-50/50 border-b border-gray-100 text-gray-500 font-medium tracking-wide">
-                   <th className="py-3 px-5">Date</th>
+                   <th className="py-3 px-5">{t('Date')}</th>
                    <th className="py-3 px-4">Batch Number</th>
                    <th className="py-3 px-4">Medicine</th>
                    <th className="py-3 px-4">Supplier</th>
@@ -237,7 +240,7 @@ const PurchaseHistory = () => {
                    <th className="py-3 px-4 text-center">Current Qty</th>
                    <th className="py-3 px-4 text-right">Unit Cost</th>
                    <th className="py-3 px-4 text-center">Expiry</th>
-                   <th className="py-3 px-5 text-right">Actions</th>
+                   <th className="py-3 px-5 text-right">{t('Actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -282,6 +285,7 @@ const PurchaseHistory = () => {
                 )}
               </tbody>
             </table>
+</TableView>
           </div>
         )}
       </div>

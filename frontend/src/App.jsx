@@ -15,6 +15,9 @@ import DamageLog from '@/pages/DamageLog';
 import Reports from '@/pages/Reports';
 import PurchaseHistory from '@/pages/PurchaseHistory';
 import SalesReturn from '@/pages/SalesReturn';
+import Records from '@/pages/Records';
+import AdminDashboard from '@/pages/AdminDashboard';
+import Branding from '@/pages/Branding';
 import PurchaseReturn from '@/pages/PurchaseReturn';
 
 const queryClient = new QueryClient({
@@ -43,13 +46,16 @@ function App() {
             <Route path="purchases/return" element={<PurchaseReturn />} />
             <Route path="damage" element={<DamageLog />} />
             <Route path="reports" element={<Reports />} />
+            <Route path="branding" element={<Branding />} />
             <Route path="profile" element={<Profile />} />
 
             
             {/* SuperAdmin Routes */}
-            {/* <Route path="admin" element={<AdminDashboard />} /> */}
+            <Route path="admin" element={<AdminDashboard />} />
             <Route path="admin/pharmacies" element={<AdminPharmacies />} />
-            {/* <Route path="admin/users" element={<AdminUsers />} /> */}
+            <Route path="admin/users" element={<Records key="users" type="users" />} />
+            <Route path="staff" element={<Records key="staff" type="staff" />} />
+            <Route path="suppliers" element={<Records key="suppliers" type="suppliers" />} />
             
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

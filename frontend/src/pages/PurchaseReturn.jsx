@@ -1,3 +1,5 @@
+import { TableView } from '@/components/ui/TableView';
+import { t } from '@/utils/i18n';
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Undo2, Search, FileText, CheckCircle, Trash2 } from 'lucide-react';
@@ -21,7 +23,7 @@ const PurchaseReturn = () => {
   
   const { data: batchesData, isLoading: isBatchesLoading } = useQuery({
     queryKey: ['activeBatches'],
-    queryFn: () => api.get('/stock/history?limit=100'), // Fetch robust history
+    queryFn: () => api.get('/stock/history?limit=1000'), // Fetch robust history
     enabled: !viewHistory
   });
 
@@ -148,7 +150,8 @@ const PurchaseReturn = () => {
             <div className="p-8 text-center text-gray-400">Loading purchase records...</div>
           ) : (
             <div className="overflow-x-auto flex-1">
-              <table className="w-full text-left border-collapse text-sm">
+              <TableView>
+<table className="w-full text-left border-collapse text-sm">
                 <thead className="sticky top-0 bg-white z-10 shadow-sm">
                   <tr className="bg-gray-50/50 border-b border-gray-100 text-gray-500 font-medium">
                     <th className="py-3 px-5">Batch Number</th>
@@ -156,7 +159,7 @@ const PurchaseReturn = () => {
                     <th className="py-3 px-4">Supplier</th>
                     <th className="py-3 px-4 text-center">Remaining Stock</th>
                     <th className="py-3 px-4 text-right">Unit Cost</th>
-                    <th className="py-3 px-5 text-right">Actions</th>
+                    <th className="py-3 px-5 text-right">{t('Actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -184,6 +187,7 @@ const PurchaseReturn = () => {
                   )}
                 </tbody>
               </table>
+</TableView>
             </div>
           )
         ) : (
@@ -192,16 +196,17 @@ const PurchaseReturn = () => {
             <div className="p-8 text-center text-gray-400">Loading return history...</div>
           ) : (
             <div className="overflow-x-auto flex-1">
-              <table className="w-full text-left border-collapse text-sm">
+              <TableView>
+<table className="w-full text-left border-collapse text-sm">
                 <thead className="sticky top-0 bg-white z-10 shadow-sm">
                   <tr className="bg-gray-50/50 border-b border-gray-100 text-gray-500 font-medium tracking-wide">
-                     <th className="py-3 px-5">Date</th>
+                     <th className="py-3 px-5">{t('Date')}</th>
                      <th className="py-3 px-4">Batch Number</th>
                      <th className="py-3 px-4">Medicine</th>
                      <th className="py-3 px-4">Supplier</th>
                      <th className="py-3 px-4 text-center">Returned Qty</th>
                      <th className="py-3 px-5 text-right">Refund Amount</th>
-                     <th className="py-3 px-5 text-right">Actions</th>
+                     <th className="py-3 px-5 text-right">{t('Actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -230,6 +235,7 @@ const PurchaseReturn = () => {
                   )}
                 </tbody>
               </table>
+</TableView>
             </div>
           )
         )}
@@ -276,7 +282,7 @@ const PurchaseReturn = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input 
                 label="Return Quantity" 
                 type="number" 
@@ -306,7 +312,7 @@ const PurchaseReturn = () => {
             </div>
 
             <div className="flex justify-end pt-2 space-x-3 border-t border-gray-100 mt-4">
-              <Button type="button" variant="outline" onClick={() => setSelectedBatchId(null)}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => setSelectedBatchId(null)}>{t('Cancel')}</Button>
               <Button type="submit" disabled={returnQuantity === 0 || returnMutation.isPending} isLoading={returnMutation.isPending}>
                 <CheckCircle size={16} className="mr-2" />
                 Process Return

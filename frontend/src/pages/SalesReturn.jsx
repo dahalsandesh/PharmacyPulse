@@ -1,3 +1,5 @@
+import { TableView } from '@/components/ui/TableView';
+import { t } from '@/utils/i18n';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { RotateCcw, Search, FileText, CheckCircle, Trash2 } from 'lucide-react';
@@ -18,7 +20,7 @@ const SalesReturn = () => {
   
   const { data: salesData, isLoading: isSalesLoading } = useQuery({
     queryKey: ['sales'],
-    queryFn: () => api.get('/sales'),
+    queryFn: () => api.get('/sales?limit=1000'),
     enabled: !viewHistory
   });
 
@@ -158,14 +160,15 @@ const SalesReturn = () => {
             <div className="p-8 text-center text-gray-400">Loading recent sales...</div>
           ) : (
             <div className="overflow-x-auto flex-1">
-              <table className="w-full text-left border-collapse text-sm">
+              <TableView>
+<table className="w-full text-left border-collapse text-sm">
                 <thead className="sticky top-0 bg-white z-10 shadow-sm">
                   <tr className="bg-gray-50/50 border-b border-gray-100 text-gray-500 font-medium">
                     <th className="py-3 px-5">Invoice</th>
-                    <th className="py-3 px-4">Date</th>
+                    <th className="py-3 px-4">{t('Date')}</th>
                     <th className="py-3 px-4 text-center">Items</th>
                     <th className="py-3 px-4 text-right">Total Amount</th>
-                    <th className="py-3 px-5 text-right">Actions</th>
+                    <th className="py-3 px-5 text-right">{t('Actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -192,6 +195,7 @@ const SalesReturn = () => {
                   )}
                 </tbody>
               </table>
+</TableView>
             </div>
           )
         ) : (
@@ -200,15 +204,16 @@ const SalesReturn = () => {
             <div className="p-8 text-center text-gray-400">Loading return history...</div>
           ) : (
             <div className="overflow-x-auto flex-1">
-              <table className="w-full text-left border-collapse text-sm">
+              <TableView>
+<table className="w-full text-left border-collapse text-sm">
                 <thead className="sticky top-0 bg-white z-10 shadow-sm">
                    <tr className="bg-gray-50/50 border-b border-gray-100 text-gray-500 font-medium tracking-wide">
-                     <th className="py-3 px-5">Date</th>
+                     <th className="py-3 px-5">{t('Date')}</th>
                      <th className="py-3 px-4">Original Invoice</th>
                      <th className="py-3 px-4">Reason</th>
                      <th className="py-3 px-4">Processed By</th>
                      <th className="py-3 px-5 text-right">Refund Amount</th>
-                     <th className="py-3 px-5 text-right">Actions</th>
+                     <th className="py-3 px-5 text-right">{t('Actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -236,6 +241,7 @@ const SalesReturn = () => {
                   )}
                 </tbody>
               </table>
+</TableView>
             </div>
           )
         )}
@@ -316,7 +322,7 @@ const SalesReturn = () => {
             <div className="flex justify-end pt-2 space-x-3 border-t border-gray-100 mt-4">
               <Button type="button" variant="outline" onClick={() => {
                 setSelectedSaleId(null);
-              }}>Cancel</Button>
+              }}>{t('Cancel')}</Button>
               <Button type="submit" disabled={!hasItemsToReturn || returnMutation.isPending} isLoading={returnMutation.isPending}>
                 <CheckCircle size={16} className="mr-2" />
                 Process Return

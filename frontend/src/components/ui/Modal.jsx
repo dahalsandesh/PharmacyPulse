@@ -18,7 +18,7 @@ const Modal = ({ isOpen, onClose, title, children, maxWidth = 'max-w-2xl' }) => 
   if (!isOpen) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 lg:p-6 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto">
       {/* Overlay */}
       <div 
         className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm transition-opacity" 
@@ -27,10 +27,9 @@ const Modal = ({ isOpen, onClose, title, children, maxWidth = 'max-w-2xl' }) => 
       
       {/* Modal Content */}
       <div className={`
-        relative bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full ${maxWidth} 
+        relative bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full ${maxWidth} 
         transform transition-all animate-in zoom-in-95 duration-200
         flex flex-col max-h-[95vh] sm:max-h-[90vh]
-        my-4 sm:my-0
       `}>
         {/* Header */}
         <div className="flex items-center justify-between p-4 sm:p-5 border-b border-gray-100">

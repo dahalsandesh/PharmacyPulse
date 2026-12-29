@@ -1,3 +1,6 @@
+import ActivityLogSection from '@/components/ActivityLogSection';
+import SaleDetailModal from '@/components/SaleDetailModal';
+import { t } from '@/utils/i18n';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -28,6 +31,7 @@ import { Button } from '@/components/ui/Button';
 import { useAuthStore } from '@/stores/authStore';
 
 const Dashboard = () => {
+  const [selectedSaleId, setSelectedSaleId] = useState(null);
   const [showAlerts, setShowAlerts] = useState(true);
   const navigate = useNavigate();
   const { user } = useAuthStore();
@@ -61,8 +65,8 @@ const Dashboard = () => {
   return (
     <div className="space-y-6 pb-12">
       {/* Top Bar */}
-      <div className="flex items-center justify-between bg-white px-6 py-4 rounded-xl border border-medstore-border card-shadow mt-2">
-        <h1 className="text-[20px] font-semibold text-medstore-text-main">Dashboard</h1>
+      <div className="flex items-center justify-between bg-white px-6 py-4 rounded-xl border border-medstore-border card-shadow mt-2 flex-wrap gap-3">
+        <h1 className="text-[20px] font-semibold text-medstore-text-main">{t('Dashboard')}</h1>
         
         <div className="flex-1 max-w-md mx-8">
           {/* Global search placeholder */}
@@ -104,7 +108,7 @@ const Dashboard = () => {
         <div className="lg:col-span-1 bg-white rounded-xl border border-medstore-border card-shadow p-5 flex flex-col justify-center space-y-3">
           <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Quick Actions</h3>
           <Button fullWidth onClick={() => navigate('/sales/new')} className="justify-start h-11">
-            <ShoppingCart size={18} className="mr-3" /> New Sale
+            <ShoppingCart size={18} className="mr-3" /> {t('New Sale')}
           </Button>
           <Button fullWidth variant="secondary" onClick={() => navigate('/purchases')} className="justify-start h-11">
             <PackagePlus size={18} className="mr-3 text-medstore-teal" /> Add Intake
@@ -158,8 +162,8 @@ const Dashboard = () => {
                   <th className="py-3 px-3 whitespace-nowrap">Batch no</th>
                   <th className="py-3 px-3 text-right whitespace-nowrap">Qty left</th>
                   <th className="py-3 px-3 whitespace-nowrap">Expiry</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Status</th>
-                  <th className="py-3 px-5 text-right whitespace-nowrap">Action</th>
+                  <th className="py-3 px-3 whitespace-nowrap">{t('Status')}</th>
+                  <th className="py-3 px-5 text-right whitespace-nowrap">{t('Action')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -239,7 +243,7 @@ const Dashboard = () => {
       <div className="bg-white border border-medstore-border rounded-xl card-shadow overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
           <h2 className="text-base font-semibold text-gray-900">Recent Sales</h2>
-          <Button variant="ghostTeal" size="sm" className="h-8">
+          <Button onClick={() => navigate('/sales/history')} variant="ghostTeal" size="sm" className="h-8">
             View All <ArrowRight size={14} className="ml-1" />
           </Button>
         </div>
@@ -252,7 +256,7 @@ const Dashboard = () => {
                 <th className="py-3 px-4">Items</th>
                 <th className="py-3 px-4 text-right">Amount</th>
                 <th className="py-3 px-4 text-center">Payment</th>
-                <th className="py-3 px-5 text-right">Action</th>
+                <th className="py-3 px-5 text-right">{t('Action')}</th>
               </tr>
             </thead>
             <tbody>
@@ -275,7 +279,7 @@ const Dashboard = () => {
                     </Badge>
                   </td>
                   <td className="py-3 px-5 text-right">
-                    <button className="text-medstore-teal hover:underline font-medium text-sm">View</button>
+                    <button type="button" onClick={() => setSelectedSaleId(sale._id)} className="text-medstore-teal hover:underline font-medium text-sm">View</button>
                   </td>
                 </tr>
               ))}
@@ -288,6 +292,10 @@ const Dashboard = () => {
           </table>
         </div>
       </div>
+
+      <ActivityLogSection />
+
+      <SaleDetailModal saleId={selectedSaleId} onClose={() => setSelectedSaleId(null)} />
     </div>
   );
 };

@@ -1,0 +1,63 @@
+export const lang = localStorage.getItem('lang') || 'en';
+
+const NE = {
+  'List': 'सूची',
+  'Compact': 'सानो',
+  'Grid': 'ग्रिड',
+  'Per page': 'प्रति पृष्ठ',
+  'Previous': 'अघिल्लो',
+  'Next': 'अर्को',
+  'Dashboard': 'ड्यासबोर्ड',
+  'Medicines': 'औषधिहरू',
+  'Suppliers': 'आपूर्तिकर्ता',
+  'Purchases': 'खरिद',
+  'New Sale': 'नयाँ बिक्री',
+  'Sales History': 'बिक्री इतिहास',
+  'Sales Return': 'बिक्री फिर्ता',
+  'Purchase Return': 'खरिद फिर्ता',
+  'Damage Log': 'क्षति विवरण',
+  'Reports': 'प्रतिवेदन',
+  'Staff': 'कर्मचारी',
+  'Activity log': 'गतिविधि विवरण',
+  'Branding': 'ब्रान्डिङ',
+  'Pharmacies': 'फार्मेसीहरू',
+  'Users': 'प्रयोगकर्ता',
+  'Sign in': 'लग इन',
+  'Email address': 'इमेल ठेगाना',
+  'Password': 'पासवर्ड',
+  'Save': 'सुरक्षित गर्नुहोस्',
+  'Cancel': 'रद्द गर्नुहोस्',
+  'Edit': 'सम्पादन',
+  'Add Medicine': 'औषधि थप्नुहोस्',
+  'Medicine Name': 'औषधिको नाम',
+  'Name': 'नाम',
+  'Email': 'इमेल',
+  'Phone': 'फोन',
+  'Address': 'ठेगाना',
+  'Status': 'स्थिति',
+  'Date': 'मिति',
+  'Quantity': 'परिमाण',
+  'Price': 'मूल्य',
+  'Total': 'जम्मा',
+  'Subtotal': 'उप-जम्मा',
+  'Discount': 'छुट',
+  'Action': 'कार्य',
+  'Actions': 'कार्य',
+  'Category': 'वर्ग',
+  'Stock': 'मौज्दात',
+  'Profile': 'प्रोफाइल',
+  'Notifications': 'सूचनाहरू',
+  'Complete Sale': 'बिक्री पूरा गर्नुहोस्',
+  'Print bill': 'बिल प्रिन्ट गर्नुहोस्',
+  'Save branding': 'ब्रान्डिङ सुरक्षित गर्नुहोस्',
+  'When': 'समय',
+  'Who': 'कसले',
+  'Details': 'विवरण',
+};
+
+export const t = (text) => (lang === 'ne' && NE[text]) || text;
+
+export const toggleLang = () => {
+  localStorage.setItem('lang', lang === 'ne' ? 'en' : 'ne');
+  window.location.reload();
+};

@@ -1,0 +1,121 @@
+import { TableView } from '@/components/ui/TableView';
+import { t } from '@/utils/i18n';
+import React, { useState } from 'react';
+import { Navigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'react-hot-toast';
+import api from '@/services/api';
+import { useAuthStore } from '@/stores/authStore';
+import { Input } from '@/components/ui/Input';
+import { Button } from '@/components/ui/Button';
+import Modal from '@/components/ui/Modal';
+
+const password = { key: 'password', label: 'Password (6+ characters)', type: 'password', required: true, minLength: 6 };
+const person = [{ key: 'name', label: 'Name', required: true }, { key: 'email', label: 'Email', type: 'email', required: true }, password];
+
+const CONFIG = {
+  staff: { title: 'Staff', one: 'staff member', url: '/staff', roles: ['admin'], fields: person, columns: ['name', 'email'], reset: true },
+  users: { title: 'Users', one: 'user', url: '/admin/users', roles: ['superadmin'], fields: person, columns: ['name', 'email', 'role', 'pharmacyId'], reset: true },
+  suppliers: {
+    title: 'Suppliers', one: 'supplier', url: '/suppliers', roles: ['admin', 'staff'], edit: true,
+    fields: [{ key: 'name', label: 'Name', required: true }, { key: 'contactPerson', label: 'Contact person' }, { key: 'phone', label: 'Phone' }, { key: 'address', label: 'Address' }],
+    columns: ['name', 'contactPerson', 'phone', 'address'],
+  },
+};
+const HEADINGS = { name: 'Name', email: 'Email', role: 'Role', pharmacyId: 'Pharmacy', contactPerson: 'Contact person', phone: 'Phone', address: 'Address' };
+
+const Records = ({ type }) => {
+  const { title, one, url, roles, fields, columns, reset, edit } = CONFIG[type];
+  const { user } = useAuthStore();
+  const allowed = roles.includes(user?.role);
+  const queryClient = useQueryClient();
+  const [form, setForm] = useState(null); // { mode, id, values }
+  const [saving, setSaving] = useState(false);
+  const list = useQuery({ queryKey: [type], queryFn: () => api.get(url), enabled: allowed });
+  const pharmacies = useQuery({ queryKey: ['adminPharmacies'], queryFn: () => api.get('/admin/pharmacies'), enabled: type === 'users' && allowed });
+
+  if (!allowed) return <Navigate to="/" replace />;
+
+  const send = async (request) => {
+    try {
+      setSaving(true);
+      await request();
+      await queryClient.invalidateQueries({ queryKey: [type] });
+      setForm(null);
+      toast.success('Saved');
+    } catch (err) {
+      toast.error(err.message || 'Could not save');
+    } finally {
+      setSaving(false);
+    }
+  };
+  const submit = (e) => {
+    e.preventDefault();
+    send(() => (form.id ? api.put(`${url}/${form.id}`, form.values) : api.post(url, form.values)));
+  };
+  const set = (key, value) => setForm((f) => ({ ...f, values: { ...f.values, [key]: value } }));
+  const shown = !form ? [] : form.mode === 'reset' ? [password] : fields;
+  const rows = list.data?.data || [];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">{t(title)}</h1>
+        <Button onClick={() => setForm({ mode: 'add', values: type === 'users' ? { role: 'staff' } : {} })}>Add {one}</Button>
+      </div>
+      <div className="bg-white rounded-2xl card-shadow overflow-x-auto">
+        <TableView>
+<table className="w-full text-left text-sm">
+          <thead>
+            <tr>{columns.map((c) => <th key={c} className="px-4 py-3">{t(HEADINGS[c])}</th>)}<th className="px-4 py-3">{t('Status')}</th><th className="px-4 py-3" /></tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row._id} className="border-t border-medstore-border">
+                {columns.map((c) => <td key={c} className="px-4 py-3">{c === 'pharmacyId' ? row[c]?.name || '-' : row[c] || '-'}</td>)}
+                <td className="px-4 py-3">{row.isActive ? 'Active' : 'Inactive'}</td>
+                <td className="px-4 py-3 text-right whitespace-nowrap">
+                  {edit && <Button size="sm" variant="ghost" onClick={() => setForm({ mode: 'edit', id: row._id, values: Object.fromEntries(fields.map((f) => [f.key, row[f.key] || ''])) })}>{t('Edit')}</Button>}
+                  {reset && <Button size="sm" variant="ghost" onClick={() => setForm({ mode: 'reset', id: row._id, values: {} })}>Reset password</Button>}
+                  {row._id !== user._id && (
+                    <Button size="sm" variant="ghost" disabled={saving} onClick={() => send(() => api.put(`${url}/${row._id}`, { isActive: !row.isActive }))}>
+                      {row.isActive ? 'Deactivate' : 'Activate'}
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+</TableView>
+        {!rows.length && <p className="p-6 text-center text-sm">{list.isLoading ? 'Loading...' : list.isError ? 'Could not load this list. Refresh to try again.' : `No ${title.toLowerCase()} yet. Add the first ${one}.`}</p>}
+      </div>
+      <Modal isOpen={!!form} onClose={() => setForm(null)} title={form?.mode === 'reset' ? 'Reset password' : `${form?.mode === 'edit' ? 'Edit' : 'Add'} ${one}`} maxWidth="max-w-md">
+        {form && (
+          <form className="space-y-4" onSubmit={submit}>
+            {shown.map(({ key, label, ...rest }) => <Input key={key} label={label} {...rest} value={form.values[key] || ''} onChange={(e) => set(key, e.target.value)} />)}
+            {type === 'users' && form.mode === 'add' && (
+              <>
+                <label className="block text-sm font-medium">Role
+                  <select className="mt-1 w-full border border-medstore-border px-3" value={form.values.role} onChange={(e) => set('role', e.target.value)}>
+                    <option value="staff">{t('Staff')}</option>
+                    <option value="admin">Pharmacy admin</option>
+                  </select>
+                </label>
+                <label className="block text-sm font-medium">Pharmacy
+                  <select required className="mt-1 w-full border border-medstore-border px-3" value={form.values.pharmacyId || ''} onChange={(e) => set('pharmacyId', e.target.value)}>
+                    <option value="">Choose a pharmacy</option>
+                    {(pharmacies.data?.data || []).map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
+                  </select>
+                </label>
+              </>
+            )}
+            <Button type="submit" fullWidth isLoading={saving}>{t('Save')}</Button>
+          </form>
+        )}
+      </Modal>
+    </div>
+  );
+};
+
+export default Records;

@@ -3,7 +3,7 @@ import SaleDetailModal from '@/components/SaleDetailModal';
 import { t } from '@/utils/i18n';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Navigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { 
   TrendingUp, 
@@ -39,7 +39,12 @@ const Dashboard = () => {
   const { data, isLoading, error } = useQuery({
     queryKey: ['dashboardData'],
     queryFn: () => api.get('/reports/dashboard'),
+    enabled: !!user && user.role !== 'superadmin',
   });
+
+  if (user?.role === 'superadmin') {
+    return <Navigate to="/admin" replace />;
+  }
 
   if (isLoading) return <div className="h-full flex items-center justify-center p-8 text-gray-400">Loading dashboard data...</div>;
   if (error) return <div className="p-8 text-red-500">Failed to load dashboard</div>;

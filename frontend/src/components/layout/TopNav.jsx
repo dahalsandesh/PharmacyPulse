@@ -22,7 +22,7 @@ const TopNav = ({ toggleSidebar, isSidebarOpen }) => {
   const { data: notificationsData } = useQuery({
     queryKey: ['notifications'],
     queryFn: () => api.get('/notifications'),
-    enabled: !!user,
+    enabled: !!user && user.role !== 'superadmin',
     refetchInterval: 1000 * 30, // Refetch every 30s
   });
 

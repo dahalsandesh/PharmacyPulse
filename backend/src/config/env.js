@@ -14,6 +14,14 @@ function getEnv() {
     jwtSecret: jwtSecret || 'dev-only-insecure-secret-change-me',
     frontendUrl: process.env.FRONTEND_URL || '',
     isVercel: Boolean(process.env.VERCEL),
+    // Optional Cloudflare R2 object storage (can share PasalOS bucket with prefix "pharmacypulse/")
+    r2Endpoint: process.env.R2_ENDPOINT || '',
+    r2Bucket: process.env.R2_BUCKET || 'pasal-os',
+    r2Prefix: process.env.R2_PREFIX || 'pharmacypulse',
+    r2Region: process.env.R2_REGION || 'apac',
+    r2PublicUrl: process.env.R2_PUBLIC_URL || '',
+    r2AccessKeyId: process.env.R2_ACCESS_KEY_ID || '',
+    r2SecretAccessKey: process.env.R2_SECRET_ACCESS_KEY || '',
   };
 }
 

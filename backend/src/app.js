@@ -14,6 +14,24 @@ const expiryAlertJob = require('./jobs/expiryAlert.job');
 const lowStockAlertJob = require('./jobs/lowStockAlert.job');
 const dailyReportJob = require('./jobs/dailyReport.job');
 
+let connectPromise = null;
+
+async function ensureDbConnected(mongoUri) {
+  if (mongoose.connection.readyState === 1) return;
+  if (!mongoUri) {
+    throw new Error('MONGODB_URI is not configured');
+  }
+  if (!connectPromise) {
+    connectPromise = mongoose
+      .connect(mongoUri, { serverSelectionTimeoutMS: 10000 })
+      .catch((err) => {
+        connectPromise = null;
+        throw err;
+      });
+  }
+  await connectPromise;
+}
+
 function createApp() {
   const env = getEnv();
   const app = express();
@@ -41,6 +59,31 @@ function createApp() {
   }
   app.use(express.json({ limit: '10mb' }));
 
+  // Health check works without blocking on cold DB connect
+  app.get('/api/health', (req, res) => {
+    res.json({
+      success: true,
+      message: 'PharmacyPulse API is running',
+      dbState: mongoose.connection.readyState,
+      timestamp: new Date(),
+    });
+  });
+
+  // Ensure MongoDB connection is ready on serverless cold starts before API routes execute
+  if (env.nodeEnv !== 'test') {
+    app.use('/api', async (req, res, next) => {
+      try {
+        await ensureDbConnected(env.mongoUri);
+        next();
+      } catch (err) {
+        res.status(503).json({
+          success: false,
+          message: 'Database temporarily unavailable. Please retry.',
+        });
+      }
+    });
+  }
+
   // Routes
   app.use('/api', require('./middleware/activity'));
   app.use('/api/activity', require('./routes/activity'));
@@ -60,11 +103,6 @@ function createApp() {
   app.use('/api/returns', require('./routes/returns'));
   app.use('/api/notifications', require('./routes/notifications'));
 
-  // Health check
-  app.get('/api/health', (req, res) => {
-    res.json({ success: true, message: 'PharmacyPulse API is running', timestamp: new Date() });
-  });
-
   // Serve built frontend when running single-server outside Vercel
   const distPath = path.join(__dirname, '../../frontend/dist');
   if (!env.isVercel && fs.existsSync(distPath)) {
@@ -83,24 +121,29 @@ const app = createApp();
 
 if (process.env.NODE_ENV !== 'test') {
   const env = getEnv();
-  cron.schedule('0 7 * * *', expiryAlertJob, { timezone: 'Asia/Kathmandu' });
-  cron.schedule('0 */6 * * *', lowStockAlertJob, { timezone: 'Asia/Kathmandu' });
-  cron.schedule('59 23 * * *', dailyReportJob, { timezone: 'Asia/Kathmandu' });
 
-  mongoose
-    .connect(env.mongoUri)
-    .then(() => {
-      console.log('Connected to MongoDB');
-      if (require.main === module && !env.isVercel) {
-        app.listen(env.port, () => {
-          console.log(`PharmacyPulse API running on port ${env.port}`);
-          console.log(`Environment: ${env.nodeEnv}`);
-        });
-      }
-    })
-    .catch((err) => {
-      console.error('MongoDB connection failed:', err.message);
-    });
+  // Persistent cron jobs only run on dedicated hosts (e.g., Render / VPS), never on Vercel serverless
+  if (!env.isVercel) {
+    cron.schedule('0 7 * * *', expiryAlertJob, { timezone: 'Asia/Kathmandu' });
+    cron.schedule('0 */6 * * *', lowStockAlertJob, { timezone: 'Asia/Kathmandu' });
+    cron.schedule('59 23 * * *', dailyReportJob, { timezone: 'Asia/Kathmandu' });
+  }
+
+  if (env.mongoUri) {
+    ensureDbConnected(env.mongoUri)
+      .then(() => {
+        console.log('Connected to MongoDB');
+        if (require.main === module && !env.isVercel) {
+          app.listen(env.port, () => {
+            console.log(`PharmacyPulse API running on port ${env.port}`);
+            console.log(`Environment: ${env.nodeEnv}`);
+          });
+        }
+      })
+      .catch((err) => {
+        console.error('MongoDB connection failed:', err.message);
+      });
+  }
 }
 
 module.exports = app;

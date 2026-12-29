@@ -51,7 +51,12 @@ jobs:
           PHARMACYPULSE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleRelease
+          for attempt in 1 2; do
+            ./gradlew testDebugUnitTest assembleRelease && exit 0
+            echo "Gradle attempt ${attempt} failed (possible transient Maven/GitHub timeout); retrying..."
+            sleep 10
+          done
+          exit 1
 
       - name: Package signed APK & SHA-256 checksum
         working-directory: mobile

@@ -146,4 +146,9 @@ jobs:
         working-directory: mobile
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleDebug
+          for attempt in 1 2; do
+            ./gradlew testDebugUnitTest assembleDebug && exit 0
+            echo "Gradle attempt ${attempt} failed (possible transient Maven/GitHub timeout); retrying..."
+            sleep 10
+          done
+          exit 1

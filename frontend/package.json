@@ -23,6 +23,8 @@
   "dependencies": {
     "@tanstack/react-query": "^5.91.3",
     "@tanstack/react-table": "^8.21.3",
+    "@vercel/analytics": "^2.0.1",
+    "@vercel/speed-insights": "^2.1.1",
     "@zxing/browser": "^0.1.5",
     "axios": "^1.13.6",
     "clsx": "^2.1.1",

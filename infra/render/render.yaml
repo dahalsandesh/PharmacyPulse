@@ -1,0 +1,37 @@
+# Render Blueprint for PharmacyPulse Backend API (Free Tier Ready)
+# Recommended over Vercel serverless for persistent Express + MongoDB + node-cron jobs.
+# Connect inside Render Dashboard -> Blueprints -> infra/render/render.yaml
+services:
+  - type: web
+    name: pharmacypulse-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: node src/app.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_BUCKET
+        value: pasal-os
+      - key: R2_PREFIX
+        value: pharmacypulse
+      - key: R2_REGION
+        value: apac
+      - key: R2_PUBLIC_URL
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false

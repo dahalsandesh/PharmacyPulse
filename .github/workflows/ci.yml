@@ -3,29 +3,85 @@ name: CI Suite
 on:
   pull_request:
     branches: [master, develop]
-  push:
-    branches: [develop]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.agents/**'
+      - '.github/CODEOWNERS'
+      - '.github/PULL_REQUEST_TEMPLATE.md'
+      - '.github/copilot-instructions.md'
+      - '.github/master-ruleset.json'
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  backend:
-    name: Backend Tests
+  detect:
+    name: Detect Changed Modules
     runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      backend: ${{ steps.changes.outputs.backend }}
+      frontend: ${{ steps.changes.outputs.frontend }}
+      mobile: ${{ steps.changes.outputs.mobile }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -z "$BASE_SHA" ]; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+            echo "mobile=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          CHANGED=$(git diff --name-only "$BASE_SHA"...HEAD 2>/dev/null || echo "")
+          if [ -z "$CHANGED" ]; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+            echo "mobile=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "$CHANGED" | grep -qE '^(\.github/workflows/ci\.yml|backend/|package\.json)' && echo "backend=true" >> "$GITHUB_OUTPUT" || echo "backend=false" >> "$GITHUB_OUTPUT"
+          echo "$CHANGED" | grep -qE '^(\.github/workflows/ci\.yml|frontend/|package\.json)' && echo "frontend=true" >> "$GITHUB_OUTPUT" || echo "frontend=false" >> "$GITHUB_OUTPUT"
+          echo "$CHANGED" | grep -qE '^(\.github/workflows/ci\.yml|mobile/)' && echo "mobile=true" >> "$GITHUB_OUTPUT" || echo "mobile=false" >> "$GITHUB_OUTPUT"
+
+  backend:
+    name: Backend Tests
+    needs: detect
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Skip unchanged backend
+        if: needs.detect.outputs.backend != 'true'
+        run: echo "Backend unchanged in this PR; skipping to save runner minutes."
+      - uses: actions/checkout@v4
+        if: needs.detect.outputs.backend == 'true'
       - uses: actions/setup-node@v4
+        if: needs.detect.outputs.backend == 'true'
         with:
           node-version: '22'
           cache: 'npm'
           cache-dependency-path: backend/package-lock.json
+      - name: Cache MongoDB binary for MongoMemoryReplSet
+        if: needs.detect.outputs.backend == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-7.0.24
       - name: Install backend dependencies
+        if: needs.detect.outputs.backend == 'true'
         working-directory: backend
         run: npm ci
-      - name: Run backend integration tests (MongoMemoryReplSet)
+      - name: Run backend integration tests
+        if: needs.detect.outputs.backend == 'true'
         working-directory: backend
         env:
           NODE_ENV: test
@@ -34,18 +90,27 @@ jobs:
 
   frontend:
     name: Frontend Tests & Build
+    needs: detect
     runs-on: ubuntu-latest
+    timeout-minutes: 6
     steps:
+      - name: Skip unchanged frontend
+        if: needs.detect.outputs.frontend != 'true'
+        run: echo "Frontend unchanged in this PR; skipping to save runner minutes."
       - uses: actions/checkout@v4
+        if: needs.detect.outputs.frontend == 'true'
       - uses: actions/setup-node@v4
+        if: needs.detect.outputs.frontend == 'true'
         with:
           node-version: '22'
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
       - name: Install frontend dependencies
+        if: needs.detect.outputs.frontend == 'true'
         working-directory: frontend
         run: npm ci
       - name: Run frontend unit tests & production build
+        if: needs.detect.outputs.frontend == 'true'
         working-directory: frontend
         run: |
           npm test
@@ -53,21 +118,31 @@ jobs:
 
   mobile:
     name: Android Mobile Tests & Build
+    needs: detect
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
+      - name: Skip unchanged mobile app
+        if: needs.detect.outputs.mobile != 'true'
+        run: echo "Mobile unchanged in this PR; skipping Gradle build to save runner minutes."
       - uses: actions/checkout@v4
+        if: needs.detect.outputs.mobile == 'true'
       - uses: actions/setup-java@v4
+        if: needs.detect.outputs.mobile == 'true'
         with:
           distribution: 'temurin'
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+        if: needs.detect.outputs.mobile == 'true'
       - name: Ensure Android SDK 36 & Build Tools
+        if: needs.detect.outputs.mobile == 'true'
         run: |
           if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" || true
           fi
       - name: Run JVM unit tests and build debug APK
+        if: needs.detect.outputs.mobile == 'true'
         working-directory: mobile
         run: |
           chmod +x gradlew

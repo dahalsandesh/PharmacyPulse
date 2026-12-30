@@ -1,13 +1,20 @@
-# Render Blueprint for PharmacyPulse Backend API (Free Tier Ready)
-# Recommended over Vercel serverless for persistent Express + MongoDB + node-cron jobs.
-# Connect inside Render Dashboard -> Blueprints -> infra/render/render.yaml
+# Render Blueprint for PharmacyPulse Backend API (CI/CD Auto-Deploy from master)
+# Mirror of root /render.yaml — connect in Render Dashboard -> New -> Blueprint
 services:
   - type: web
     name: pharmacypulse-api
     runtime: node
     plan: free
+    region: singapore
+    branch: master
+    autoDeploy: true
     rootDir: backend
-    buildCommand: npm ci
+    buildFilter:
+      paths:
+        - backend/**
+        - render.yaml
+        - infra/render/render.yaml
+    buildCommand: npm ci --omit=dev
     startCommand: node src/app.js
     healthCheckPath: /api/health
     envVars:

@@ -43,14 +43,25 @@ function createApp() {
       },
     }),
   );
+  const extraOrigins = String(env.frontendUrl || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const allowedOrigins = new Set([
+    ...extraOrigins,
+    'https://pharmacypulse.vercel.app',
+    'http://localhost:5173',
+    'http://localhost:5174',
+  ]);
   app.use(
     cors({
-      origin: [
-        env.frontendUrl,
-        'https://pharmacypulse.vercel.app',
-        'http://localhost:5173',
-        'http://localhost:5174',
-      ].filter(Boolean),
+      origin: (origin, cb) => {
+        if (!origin) return cb(null, true); // Allow mobile apps, curl, Postman
+        if (allowedOrigins.has(origin) || /\.workers\.dev$/.test(origin)) {
+          return cb(null, true);
+        }
+        return cb(null, false);
+      },
       credentials: true,
     }),
   );
@@ -135,16 +146,18 @@ if (process.env.NODE_ENV !== 'test') {
     cron.schedule('59 23 * * *', dailyReportJob, { timezone: 'Asia/Kathmandu' });
   }
 
+  // Bind port immediately on dedicated hosts (Render/VPS) so health checks respond fast
+  if (require.main === module && !env.isVercel) {
+    app.listen(env.port, '0.0.0.0', () => {
+      console.log(`PharmacyPulse API running on port ${env.port}`);
+      console.log(`Environment: ${env.nodeEnv}`);
+    });
+  }
+
   if (env.mongoUri) {
     ensureDbConnected(env.mongoUri)
       .then(() => {
         console.log('Connected to MongoDB');
-        if (require.main === module && !env.isVercel) {
-          app.listen(env.port, () => {
-            console.log(`PharmacyPulse API running on port ${env.port}`);
-            console.log(`Environment: ${env.nodeEnv}`);
-          });
-        }
       })
       .catch((err) => {
         console.error('MongoDB connection failed:', err.message);

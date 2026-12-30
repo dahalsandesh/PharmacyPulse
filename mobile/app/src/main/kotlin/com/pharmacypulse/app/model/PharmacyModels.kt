@@ -322,3 +322,14 @@ data class ReceiptPreview(
   val digitalAmount: Double = 0.0,
   val disclaimer: String,
 )
+
+@Serializable
+data class AppVersionDto(
+  val platform: String = "mobile_android",
+  val latestVersionCode: Int = 1,
+  val latestVersionName: String = "1.0.0",
+  val minSupportedVersionCode: Int = 1,
+  val forceUpdate: Boolean = false,
+  val downloadUrl: String = "",
+  val releaseNotes: String = "",
+)

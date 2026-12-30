@@ -5,10 +5,11 @@ import { useAuthStore } from '@/stores/authStore';
 import { Calendar, User, Building2, Menu, Bell, Check, Trash2 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/services/api';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { formatDateTime } from '@/utils/formatters';
 
 const TopNav = ({ toggleSidebar, isSidebarOpen }) => {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { dateSystem, setDateSystem, viewAsRole, setViewAsRole } = useSettingsStore();
   const { user } = useAuthStore();
@@ -118,7 +119,10 @@ const TopNav = ({ toggleSidebar, isSidebarOpen }) => {
               <button
                 key={roleVal}
                 type="button"
-                onClick={() => setViewAsRole(roleVal)}
+                onClick={() => {
+                  setViewAsRole(roleVal);
+                  navigate(roleVal === 'staff' ? '/sales' : '/', { replace: true });
+                }}
                 className={`rounded-md px-2.5 py-1 transition ${
                   activePreviewRole === roleVal
                     ? 'bg-teal-700 text-white shadow-sm'

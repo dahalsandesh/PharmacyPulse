@@ -86,6 +86,7 @@ function createApp() {
 
   // Routes
   app.use('/api', require('./middleware/activity'));
+  app.use('/api/app', require('./routes/app'));
   app.use('/api/activity', require('./routes/activity'));
   app.use('/api/auth', require('./routes/auth'));
   app.use('/api/branding', require('./routes/branding'));

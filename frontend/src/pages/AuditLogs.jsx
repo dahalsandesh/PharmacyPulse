@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Globe, Monitor, Search, ShieldCheck, Smartphone } from 'lucide-react';
 import api from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { formatDateTime } from '@/utils/formatters';
 
 const formatLocation = (loc = {}) =>
@@ -27,10 +28,11 @@ const getDotColor = (log) => {
 
 export default function AuditLogs() {
   const { user } = useAuthStore();
+  const viewAsRole = useSettingsStore((s) => s.viewAsRole);
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
 
-  const allowed = user?.role === 'admin';
+  const allowed = user?.role === 'admin' && viewAsRole === 'admin';
   const { data, isLoading } = useQuery({
     queryKey: ['tenantAuditLogs', filter, search],
     queryFn: () => {

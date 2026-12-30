@@ -1,6 +1,8 @@
 package com.pharmacypulse.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -14,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pharmacypulse.app.BuildConfig
 import com.pharmacypulse.app.ui.theme.PulseTeal
 import com.pharmacypulse.app.ui.theme.PulseTealDark
 
@@ -27,6 +30,8 @@ fun LoginScreen(
   var serverUrl by remember(defaultServerUrl) { mutableStateOf(defaultServerUrl) }
   var email by remember { mutableStateOf("") }
   var password by remember { mutableStateOf("") }
+  var tapCount by remember { mutableIntStateOf(0) }
+  var showServerDialog by remember { mutableStateOf(false) }
 
   Box(
     modifier = Modifier
@@ -44,7 +49,21 @@ fun LoginScreen(
         modifier = Modifier.padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // 5-tap logo reveals hidden Server API URL override for developers / LAN self-hosters
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+          modifier = Modifier.clickable(
+            indication = null,
+            interactionSource = remember { MutableInteractionSource() },
+          ) {
+            tapCount += 1
+            if (tapCount >= 5) {
+              tapCount = 0
+              showServerDialog = true
+            }
+          },
+        ) {
           Surface(shape = RoundedCornerShape(12.dp), color = PulseTeal) {
             Icon(
               Icons.Filled.LocalPharmacy,
@@ -54,8 +73,8 @@ fun LoginScreen(
             )
           }
           Column {
-            Text("PharmacyPulse", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = PulseTealDark)
-            Text("Independent Mobile POS & Stock", fontSize = 12.sp, color = Color.Gray)
+            Text("स्वास्थ्यSync", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = PulseTealDark)
+            Text("Mobile POS & Stock · v${BuildConfig.VERSION_NAME}", fontSize = 12.sp, color = Color.Gray)
           }
         }
 
@@ -65,13 +84,6 @@ fun LoginScreen(
           }
         }
 
-        OutlinedTextField(
-          value = serverUrl,
-          onValueChange = { serverUrl = it },
-          label = { Text("Server API URL") },
-          singleLine = true,
-          modifier = Modifier.fillMaxWidth(),
-        )
         OutlinedTextField(
           value = email,
           onValueChange = { email = it },
@@ -99,5 +111,30 @@ fun LoginScreen(
         }
       }
     }
+  }
+
+  if (showServerDialog) {
+    AlertDialog(
+      onDismissRequest = { showServerDialog = false },
+      title = { Text("Server Endpoint") },
+      text = {
+        OutlinedTextField(
+          value = serverUrl,
+          onValueChange = { serverUrl = it },
+          label = { Text("API Base URL") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+      },
+      confirmButton = {
+        TextButton(onClick = { showServerDialog = false }) { Text("Done") }
+      },
+      dismissButton = {
+        TextButton(onClick = {
+          serverUrl = BuildConfig.API_BASE_URL
+          showServerDialog = false
+        }) { Text("Reset") }
+      },
+    )
   }
 }

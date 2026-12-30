@@ -6,6 +6,7 @@ import { toast } from 'react-hot-toast';
 import { QrCode, X } from 'lucide-react';
 import api from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { useBranding, DEFAULTS, DEFAULT_BILLING_SETTINGS, DEFAULT_UI_PREFERENCES } from '@/utils/branding';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -349,8 +350,9 @@ const Form = ({ initial }) => {
 
 const Branding = () => {
   const { user } = useAuthStore();
+  const viewAsRole = useSettingsStore((s) => s.viewAsRole);
   const brand = useBranding();
-  if (user?.role !== 'admin') return <Navigate to="/" replace />;
+  if (user?.role !== 'admin' || viewAsRole !== 'admin') return <Navigate to={viewAsRole === 'staff' ? '/sales' : '/'} replace />;
   return (
     <div className="space-y-6 pb-10">
       <h1 className="font-display text-2xl font-bold">Settings & Billing</h1>

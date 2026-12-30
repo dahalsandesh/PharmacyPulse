@@ -6,7 +6,8 @@ import {
   Home, 
   Pill, 
   PlusCircle, 
-  Receipt, 
+  Receipt,
+  Smartphone,
   AlertTriangle, 
   BarChart, 
   LogOut,
@@ -54,6 +55,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
     { name: 'Pharmacies', path: '/admin/pharmacies', icon: Store },
     { name: 'Users', path: '/admin/users', icon: Users },
     { name: 'Audit Logs', path: '/admin/audit-logs', icon: Receipt },
+    { name: 'App Updates', path: '/admin/app-updates', icon: Smartphone },
   ] : [
     { name: 'Dashboard', path: '/', icon: Home, end: true },
     { name: 'New Sale', path: '/sales', icon: PlusCircle, end: true },

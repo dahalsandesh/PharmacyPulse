@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.pharmacypulse.app.BuildConfig
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -19,7 +20,7 @@ class AuthStore(private val context: Context) {
     private val KEY_USER_NAME = stringPreferencesKey("user_name")
     private val KEY_USER_ROLE = stringPreferencesKey("user_role")
     private val KEY_PHARMACY_NAME = stringPreferencesKey("pharmacy_name")
-    const val DEFAULT_SERVER_URL = "https://pharmacypulse.vercel.app/api"
+    val DEFAULT_SERVER_URL: String = BuildConfig.API_BASE_URL
   }
 
   suspend fun getServerUrl(): String =

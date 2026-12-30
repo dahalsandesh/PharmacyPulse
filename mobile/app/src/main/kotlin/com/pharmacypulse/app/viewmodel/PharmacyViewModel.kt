@@ -39,6 +39,8 @@ data class AppUiState(
   val error: String? = null,
   val receiptPreview: ReceiptPreview? = null,
   val pendingQrAmount: Double? = null,
+  val appUpdate: AppVersionDto? = null,
+  val updateDismissed: Boolean = false,
 )
 
 class PharmacyViewModel(application: Application) : AndroidViewModel(application) {
@@ -67,6 +69,21 @@ class PharmacyViewModel(application: Application) : AndroidViewModel(application
       } else {
         _state.update { it.copy(initialized = true, isLoggedIn = false, serverUrl = server) }
       }
+      checkForAppUpdate()
+    }
+  }
+
+  fun dismissAppUpdate() = _state.update { it.copy(updateDismissed = true) }
+
+  private fun checkForAppUpdate() {
+    viewModelScope.launch {
+      runCatching { api.checkAppVersion() }
+        .onSuccess { cfg ->
+          val currentCode = com.pharmacypulse.app.BuildConfig.VERSION_CODE
+          if (cfg.downloadUrl.isNotBlank() && cfg.latestVersionCode > currentCode) {
+            _state.update { it.copy(appUpdate = cfg) }
+          }
+        }
     }
   }
 
@@ -121,11 +138,11 @@ class PharmacyViewModel(application: Application) : AndroidViewModel(application
         val branding = api.getBranding()
         val medicines = api.listMedicines()
         val customers = api.listCustomers()
-        val estimates = api.listEstimates()
-        val sales = api.listSales()
-        val suppliers = api.listSuppliers()
-        val batches = api.listExpiringBatches(120)
         val dashboard = api.getDashboard()
+        val estimates = runCatching { api.listEstimates() }.getOrDefault(_state.value.estimates)
+        val sales = runCatching { api.listSales() }.getOrDefault(_state.value.sales)
+        val suppliers = runCatching { api.listSuppliers() }.getOrDefault(_state.value.suppliers)
+        val batches = runCatching { api.listExpiringBatches(120) }.getOrDefault(_state.value.expiringBatches)
         _state.update {
           it.copy(
             busy = false,

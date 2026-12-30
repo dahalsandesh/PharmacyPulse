@@ -29,6 +29,10 @@ val hasReleaseSigning =
     releaseKeyPassword != null &&
     rootProject.file(releaseStorePath).exists()
 
+val defaultApiUrl = (project.findProperty("PHARMACYPULSE_API_URL") as? String)?.takeIf { it.isNotBlank() }
+  ?: System.getenv("PHARMACYPULSE_API_URL")?.takeIf { it.isNotBlank() }
+  ?: "https://pharmacypulse.vercel.app/api"
+
 android {
   namespace = "com.pharmacypulse.app"
   compileSdk = 36
@@ -39,6 +43,7 @@ android {
     targetSdk = 35
     versionCode = 1
     versionName = "1.0.0"
+    buildConfigField("String", "API_BASE_URL", "\"${defaultApiUrl.replace("\"", "")}\"")
   }
 
   signingConfigs {

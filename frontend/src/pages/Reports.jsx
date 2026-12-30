@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/authStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { BarChart as BarChartIcon, TrendingUp, TrendingDown, DollarSign } from 'lucide-react';
 import {
   BarChart,
@@ -18,8 +19,10 @@ import { formatNPR, formatDate } from '@/utils/formatters';
 
 const Reports = () => {
   const { user } = useAuthStore();
+  const viewAsRole = useSettingsStore((s) => s.viewAsRole);
+  const effectiveRole = user?.role === 'admin' ? viewAsRole : user?.role === 'manager' ? (viewAsRole === 'staff' ? 'staff' : 'manager') : 'staff';
   const [days, setDays] = useState(30);
-  const allowed = ['admin', 'manager'].includes(user?.role);
+  const allowed = ['admin', 'manager'].includes(effectiveRole);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['profit-loss-reports', days],

@@ -19,6 +19,7 @@ import com.pharmacypulse.app.ui.components.ReceiptPreviewDialog
 import com.pharmacypulse.app.ui.screens.*
 import com.pharmacypulse.app.ui.theme.PharmacyPulseTheme
 import com.pharmacypulse.app.ui.theme.PulseTealDark
+import com.pharmacypulse.app.util.AppUpdateHelper
 import com.pharmacypulse.app.viewmodel.PharmacyViewModel
 
 class MainActivity : ComponentActivity() {
@@ -133,6 +134,32 @@ class MainActivity : ComponentActivity() {
               onDismiss = { vm.dismissReceipt() },
             )
           }
+        }
+
+        // SuperAdmin-controlled optional or mandatory in-app APK updater
+        val update = state.appUpdate
+        if (update != null && !state.updateDismissed) {
+          val mustUpdate = update.forceUpdate || BuildConfig.VERSION_CODE < update.minSupportedVersionCode
+          AlertDialog(
+            onDismissRequest = { if (!mustUpdate) vm.dismissAppUpdate() },
+            title = { Text(if (mustUpdate) "Update Required" else "Update Available") },
+            text = {
+              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("A new version (v${update.latestVersionName}) is ready to install.")
+                if (update.releaseNotes.isNotBlank()) {
+                  Text(update.releaseNotes, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                }
+              }
+            },
+            confirmButton = {
+              Button(onClick = { AppUpdateHelper.downloadAndInstall(this@MainActivity, update.downloadUrl) }) {
+                Text("Download & Install")
+              }
+            },
+            dismissButton = if (!mustUpdate) {
+              { TextButton(onClick = { vm.dismissAppUpdate() }) { Text("Later") } }
+            } else null,
+          )
         }
       }
     }

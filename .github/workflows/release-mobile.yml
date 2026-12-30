@@ -49,6 +49,7 @@ jobs:
           PHARMACYPULSE_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           PHARMACYPULSE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           PHARMACYPULSE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          PHARMACYPULSE_API_URL: ${{ secrets.PHARMACYPULSE_API_URL }}
         run: |
           chmod +x gradlew
           for attempt in 1 2; do
@@ -118,4 +119,4 @@ jobs:
 
             - Install `pharmacypulse-mobile-latest.apk` on any Android 8+ device.
             - Verify integrity with `SHA256SUMS.txt`.
-            - Configure your server API URL on the login screen (supports both cloud and local LAN servers).
+            - Backend URL is baked in via `PHARMACYPULSE_API_URL` secret (hidden behind 5-tap logo on login for developers).

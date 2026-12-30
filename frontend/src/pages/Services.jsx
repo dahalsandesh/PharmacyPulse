@@ -5,6 +5,7 @@ import { Plus, Stethoscope, Trash2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import api from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { formatNPR } from '@/utils/formatters';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -14,6 +15,8 @@ const CATEGORIES = ['dressing', 'injection', 'consultation', 'lab', 'procedure',
 
 export default function Services() {
   const { user } = useAuthStore();
+  const viewAsRole = useSettingsStore((s) => s.viewAsRole);
+  const effectiveRole = user?.role === 'admin' ? viewAsRole : user?.role === 'manager' ? (viewAsRole === 'staff' ? 'staff' : 'manager') : 'staff';
   const queryClient = useQueryClient();
   const [showAdd, setShowAdd] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -24,7 +27,7 @@ export default function Services() {
     queryFn: () => api.get('/services').then((r) => r.data || []),
   });
 
-  if (!['admin', 'manager'].includes(user?.role)) return <Navigate to="/" replace />;
+  if (!['admin', 'manager'].includes(effectiveRole)) return <Navigate to="/sales" replace />;
 
   const services = Array.isArray(data) ? data : [];
 

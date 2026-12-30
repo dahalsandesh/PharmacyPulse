@@ -147,6 +147,11 @@ class PharmacyApiClient(private val authStore: AuthStore) {
       json.decodeFromString<ApiEnvelope<DashboardDataDto>>(it)
     }.data ?: DashboardDataDto()
 
+  suspend fun checkAppVersion(): AppVersionDto =
+    execute("/app/version?platform=mobile_android", "GET", null, requireAuth = false) {
+      json.decodeFromString<ApiEnvelope<AppVersionDto>>(it)
+    }.data ?: AppVersionDto()
+
   private suspend fun <T> execute(
     path: String,
     method: String,
@@ -155,7 +160,10 @@ class PharmacyApiClient(private val authStore: AuthStore) {
     decode: (String) -> T,
   ): T = withContext(Dispatchers.IO) {
     val base = authStore.getServerUrl().trimEnd('/')
-    val builder = Request.Builder().url("$base$path")
+    val builder = Request.Builder()
+      .url("$base$path")
+      .header("Accept", "application/json")
+      .header("User-Agent", "PharmacyPulse-Android/${com.pharmacypulse.app.BuildConfig.VERSION_NAME}")
 
     if (requireAuth) {
       val token = authStore.getToken() ?: throw IllegalStateException("Please sign in first")
@@ -177,6 +185,9 @@ class PharmacyApiClient(private val authStore: AuthStore) {
         throw IllegalStateException("Session expired. Please sign in again.")
       }
       if (!res.isSuccessful) {
+        if (res.code == 429) {
+          throw IllegalStateException("Server is temporarily rate-limiting requests (429). Please wait a moment and try again.")
+        }
         val msg = runCatching { json.decodeFromString<ErrorBody>(raw).message }.getOrNull()
         throw IllegalStateException(msg ?: "Request failed (${res.code})")
       }

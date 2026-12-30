@@ -345,4 +345,75 @@ router.post('/pharmacies/:id/impersonate', async (req, res, next) => {
   }
 });
 
+// ============ MOBILE APP UPDATES ============
+const AppConfig = require('../models/AppConfig');
+
+// GET /api/admin/app-config
+router.get('/app-config', async (req, res, next) => {
+  try {
+    const key = String(req.query.platform || 'mobile_android').trim();
+    const cfg = await AppConfig.findOne({ key }).lean();
+    res.json({
+      success: true,
+      data: cfg || {
+        key,
+        latestVersionCode: 1,
+        latestVersionName: '1.0.0',
+        minSupportedVersionCode: 1,
+        forceUpdate: false,
+        downloadUrl: '',
+        releaseNotes: '',
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PUT /api/admin/app-config
+router.put('/app-config', async (req, res, next) => {
+  try {
+    const key = String(req.body.platform || 'mobile_android').trim();
+    const latestVersionCode = Math.max(1, parseInt(req.body.latestVersionCode, 10) || 1);
+    const minSupportedVersionCode = Math.min(
+      latestVersionCode,
+      Math.max(1, parseInt(req.body.minSupportedVersionCode, 10) || 1),
+    );
+    const latestVersionName = String(req.body.latestVersionName || '1.0.0').trim().slice(0, 32);
+    const downloadUrl = String(req.body.downloadUrl || '').trim().slice(0, 512);
+    const releaseNotes = String(req.body.releaseNotes || '').trim().slice(0, 1000);
+    const forceUpdate = Boolean(req.body.forceUpdate);
+
+    if (downloadUrl && !/^https:\/\//i.test(downloadUrl)) {
+      return res.status(400).json({ success: false, message: 'Download URL must start with https://' });
+    }
+
+    const cfg = await AppConfig.findOneAndUpdate(
+      { key },
+      {
+        $set: {
+          latestVersionCode,
+          latestVersionName,
+          minSupportedVersionCode,
+          forceUpdate,
+          downloadUrl,
+          releaseNotes,
+          updatedBy: req.user._id,
+        },
+      },
+      { upsert: true, returnDocument: 'after', runValidators: true },
+    );
+
+    await logPlatformEvent(req, {
+      category: 'security',
+      action: 'App update config saved',
+      details: `${key} v${latestVersionName} (code ${latestVersionCode}, min ${minSupportedVersionCode}, force=${forceUpdate})`,
+    });
+
+    res.json({ success: true, data: cfg });
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;

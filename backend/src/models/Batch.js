@@ -15,6 +15,7 @@ const batchSchema = new Schema({
   tradeDiscountPct: { type: Number, default: 0, min: 0, max: 100 },
   purchasePaymentType: { type: String, enum: ['cash', 'credit'], default: 'cash' },
   supplierInvoiceNo: { type: String, default: '', trim: true, maxlength: 60 },
+  invoiceAttachmentUrl: { type: String, default: '', trim: true, maxlength: 1000 },
   initialQuantity: { type: Number, required: true, min: 0.001 },
   quantity: { type: Number, required: true, min: 0 },
   status: {

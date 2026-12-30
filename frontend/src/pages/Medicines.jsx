@@ -3,8 +3,9 @@ import { t } from '@/utils/i18n';
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, Filter, Edit2, Trash2, PackagePlus, MoreVertical, Save, AlertCircle, Settings, Image as ImageIcon, Building2, ChevronDown, Download } from 'lucide-react';
+import { Plus, Search, Filter, Edit2, Trash2, PackagePlus, MoreVertical, Save, AlertCircle, Settings, Image as ImageIcon, Building2, ChevronDown, Download, Upload } from 'lucide-react';
 import { downloadCsvExport } from '@/utils/exportCsv';
+import { uploadFileToR2 } from '@/utils/uploadFile';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import dayjs from 'dayjs';
@@ -516,13 +517,34 @@ const MedicineForm = ({ medicine, onSuccess, isEdit, catalogData, onOpenCatalog 
           <Input label={t('Medicine Name')} {...register('name', { required: true })} error={errors.name && 'Name is required'} />
           <Input label="Barcode (click here, then scan)" {...register('barcode')} onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()} />
         </div>
-        <div className="flex flex-col items-center justify-center p-2 bg-gray-50 rounded-lg border border-dashed border-gray-300">
+        <div className="flex flex-col items-center justify-center p-2 bg-gray-50 rounded-lg border border-dashed border-gray-300 gap-1.5">
           {watch('image') ? (
-            <img src={watch('image')} className="w-12 h-12 rounded object-cover" />
+            <img src={watch('image')} alt="" className="w-14 h-14 rounded object-cover" />
           ) : (
             <ImageIcon size={24} className="text-gray-400" />
           )}
-          <span className="text-[9px] text-gray-400 mt-1">Preview</span>
+          <label className="inline-flex cursor-pointer items-center gap-1 rounded bg-white border border-gray-200 px-2 py-0.5 text-[10px] font-semibold text-teal-700 hover:bg-teal-50">
+            <Upload size={11} /> Upload
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                try {
+                  const uploaded = await uploadFileToR2(file, { folder: 'medicines', allowBase64Fallback: true });
+                  if (uploaded?.url) {
+                    setValue('image', uploaded.url);
+                    toast.success('Photo uploaded');
+                  }
+                } catch {
+                  // toast shown by helper
+                }
+              }}
+            />
+          </label>
         </div>
       </div>
 

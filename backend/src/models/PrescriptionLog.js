@@ -21,6 +21,8 @@ const prescriptionLogSchema = new Schema({
   doctorName: { type: String, required: true, trim: true, maxlength: 100 },
   nmcNumber: { type: String, default: '', trim: true, maxlength: 40 },
   prescriptionDate: { type: Date, default: Date.now },
+  attachmentUrl: { type: String, default: '', trim: true, maxlength: 1000 },
+  attachmentName: { type: String, default: '', trim: true, maxlength: 120 },
   notes: { type: String, default: '', maxlength: 300 },
   dispensedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
 }, { timestamps: true });

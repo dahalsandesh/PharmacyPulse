@@ -3,7 +3,12 @@
  * Strictly namespaces all objects under `<R2_PREFIX>/` (default: `pharmacypulse/`).
  */
 const crypto = require('crypto');
-const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
+const {
+  S3Client,
+  PutObjectCommand,
+  DeleteObjectCommand,
+  ListObjectsV2Command,
+} = require('@aws-sdk/client-s3');
 const { getEnv } = require('../config/env');
 
 const ALLOWED_MIME_EXT = {
@@ -114,10 +119,110 @@ async function uploadDataUrlToR2(dataUrl, { pharmacyId, folder = 'general' } = {
   return { key, url: `${cfg.publicUrl}/${key}`, size: buffer.length, contentType };
 }
 
+function sanitizeAttachmentUrl(rawUrl) {
+  const value = String(rawUrl || '').trim();
+  if (!value) return '';
+  if (/^https:\/\//i.test(value)) return value.slice(0, 1000);
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(value)) return value.slice(0, 1000);
+  return '';
+}
+
+function extractOwnedObjectKey(urlOrKey, { prefix, pharmacyId, publicUrl = '' } = {}) {
+  const tenantPart = String(pharmacyId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+  const cleanPrefix = String(prefix || 'pharmacypulse').trim().replace(/^\/+|\/+$/g, '') || 'pharmacypulse';
+  if (!tenantPart) return '';
+
+  let key = String(urlOrKey || '').trim();
+  if (!key) return '';
+
+  const cleanPublic = String(publicUrl || '').trim().replace(/\/+$/, '');
+  if (cleanPublic && key.startsWith(`${cleanPublic}/`)) {
+    key = key.slice(cleanPublic.length + 1);
+  } else if (/^https?:\/\//i.test(key)) {
+    try {
+      key = new URL(key).pathname.replace(/^\/+/, '');
+    } catch {
+      return '';
+    }
+  } else {
+    key = key.replace(/^\/+/, '');
+  }
+
+  // Strictly block path traversal and cross-tenant keys
+  if (key.includes('..') || key.includes('\\')) return '';
+  const requiredStart = `${cleanPrefix}/${tenantPart}/`;
+  return key.startsWith(requiredStart) ? key : '';
+}
+
+async function deleteFromR2(urlOrKey, { pharmacyId } = {}) {
+  const cfg = getR2Config();
+  if (!cfg.configured) {
+    const err = new Error('Cloudflare R2 storage keys are not configured on this server yet.');
+    err.statusCode = 503;
+    throw err;
+  }
+  const key = extractOwnedObjectKey(urlOrKey, {
+    prefix: cfg.prefix,
+    pharmacyId,
+    publicUrl: cfg.publicUrl,
+  });
+  if (!key) {
+    const err = new Error('Invalid or unauthorized storage object key.');
+    err.statusCode = 403;
+    throw err;
+  }
+  await getS3Client(cfg).send(new DeleteObjectCommand({ Bucket: cfg.bucket, Key: key }));
+  return { deleted: true, key };
+}
+
+async function getTenantStorageUsage({ pharmacyId } = {}) {
+  const cfg = getR2Config();
+  const tenantPart = String(pharmacyId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!cfg.configured || !tenantPart) {
+    return { configured: cfg.configured, objectCount: 0, totalBytes: 0, folders: {} };
+  }
+
+  const tenantPrefix = `${cfg.prefix}/${tenantPart}/`;
+  const client = getS3Client(cfg);
+  let token;
+  let objectCount = 0;
+  let totalBytes = 0;
+  const folders = {};
+
+  for (let page = 0; page < 10; page += 1) {
+    const resp = await client.send(
+      new ListObjectsV2Command({
+        Bucket: cfg.bucket,
+        Prefix: tenantPrefix,
+        MaxKeys: 1000,
+        ContinuationToken: token,
+      }),
+    );
+    for (const item of resp.Contents || []) {
+      const size = Number(item.Size) || 0;
+      objectCount += 1;
+      totalBytes += size;
+      const rel = String(item.Key || '').slice(tenantPrefix.length);
+      const folder = rel.split('/')[0] || 'general';
+      if (!folders[folder]) folders[folder] = { count: 0, bytes: 0 };
+      folders[folder].count += 1;
+      folders[folder].bytes += size;
+    }
+    if (!resp.IsTruncated || !resp.NextContinuationToken) break;
+    token = resp.NextContinuationToken;
+  }
+
+  return { configured: true, objectCount, totalBytes, folders };
+}
+
 module.exports = {
   normalizeR2Endpoint,
   getR2Config,
   buildObjectKey,
   parseDataUrl,
   uploadDataUrlToR2,
+  sanitizeAttachmentUrl,
+  extractOwnedObjectKey,
+  deleteFromR2,
+  getTenantStorageUsage,
 };

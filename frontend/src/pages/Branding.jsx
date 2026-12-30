@@ -1,47 +1,36 @@
 import { t } from '@/utils/i18n';
 import React, { useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
-import { QrCode, X } from 'lucide-react';
+import { Cloud, QrCode, X } from 'lucide-react';
 import api from '@/services/api';
+import { uploadFileToR2, formatBytes } from '@/utils/uploadFile';
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useBranding, DEFAULTS, DEFAULT_BILLING_SETTINGS, DEFAULT_UI_PREFERENCES } from '@/utils/branding';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 
-const readImageFile = (file, onDone, folder = 'logos') => {
+const readImageFile = async (file, onDone, folder = 'logos') => {
   if (!file) return;
-  if (file.size > 2 * 1024 * 1024) {
-    toast.error('Choose an image under 2 MB');
-    return;
+  try {
+    const result = await uploadFileToR2(file, { folder, allowBase64Fallback: true });
+    if (result?.url) onDone(result.url);
+  } catch {
+    // Error toast already shown by uploadFileToR2
   }
-  const reader = new FileReader();
-  reader.onload = async () => {
-    const dataUrl = reader.result;
-    // Automatically store in Cloudflare R2 (pharmacypulse/ prefix) when configured; fall back to inline base64
-    try {
-      const res = await api.post('/uploads/image', { dataUrl, folder });
-      if (res?.data?.url) {
-        onDone(res.data.url);
-        return;
-      }
-    } catch {
-      if (file.size > 200 * 1024) {
-        toast.error('Image exceeds 200 KB (enable R2 storage for larger files)');
-        return;
-      }
-    }
-    onDone(dataUrl);
-  };
-  reader.readAsDataURL(file);
 };
 
 const Form = ({ initial }) => {
   const [form, setForm] = useState(initial);
   const [saving, setSaving] = useState(false);
   const queryClient = useQueryClient();
+  const { data: storageUsage } = useQuery({
+    queryKey: ['uploadUsage'],
+    queryFn: () => api.get('/uploads/usage').then((r) => r.data || null),
+    staleTime: 60_000,
+  });
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
   const setBilling = (key, value) =>
     setForm((f) => ({
@@ -85,6 +74,11 @@ const Form = ({ initial }) => {
         <div>
           <h2 className="font-display text-base font-bold text-gray-900">Business Profile (Shown on Bills)</h2>
           <p className="mt-0.5 text-xs text-gray-500">These details appear on your printed receipts, estimates, and WhatsApp bills.</p>
+          {storageUsage?.configured && (
+            <p className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-teal-700">
+              <Cloud size={12} /> Cloud storage active · {storageUsage.objectCount} {storageUsage.objectCount === 1 ? 'file' : 'files'} ({formatBytes(storageUsage.totalBytes)})
+            </p>
+          )}
         </div>
         <Input
           label="Pharmacy / Business Name on Bills"

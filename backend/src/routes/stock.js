@@ -8,6 +8,7 @@ const { authenticate, checkSubscription } = require('../middleware/auth');
 const { checkAndCreateAlerts } = require('../services/notification.service');
 const { parseExpiryDate } = require('../utils/dates');
 const { toPaisa, fromPaisa } = require('../utils/money');
+const { sanitizeAttachmentUrl } = require('../services/storage.service');
 
 router.use(authenticate, checkSubscription);
 
@@ -55,6 +56,7 @@ router.post('/', async (req, res, next) => {
       tradeDiscountPct = 0,
       purchasePaymentType = 'cash',
       supplierInvoiceNo = '',
+      invoiceAttachmentUrl = '',
       initialQuantity,
       quantity,
       notes,
@@ -93,6 +95,11 @@ router.post('/', async (req, res, next) => {
     const parsedExpiry = parseExpiryDate(expiryDate);
     const payType = purchasePaymentType === 'credit' ? 'credit' : 'cash';
 
+    const safeInvoiceUrl = sanitizeAttachmentUrl(invoiceAttachmentUrl);
+    if (invoiceAttachmentUrl && !safeInvoiceUrl) {
+      return res.status(400).json({ success: false, message: 'Invoice attachment URL must be a valid https:// URL.' });
+    }
+
     const batch = await Batch.create({
       pharmacyId,
       medicineId,
@@ -107,6 +114,7 @@ router.post('/', async (req, res, next) => {
       tradeDiscountPct: discPct,
       purchasePaymentType: payType,
       supplierInvoiceNo: String(supplierInvoiceNo || '').trim().slice(0, 60),
+      invoiceAttachmentUrl: safeInvoiceUrl,
       initialQuantity: totalStockQty,
       quantity: totalStockQty,
       notes,
@@ -187,10 +195,19 @@ router.get('/batch/:batchId', async (req, res, next) => {
 // PUT /api/stock/batch/:batchId — Update batch
 router.put('/batch/:batchId', async (req, res, next) => {
   try {
+    const updates = { ...req.body };
+    delete updates.pharmacyId;
+    if (updates.invoiceAttachmentUrl !== undefined) {
+      const safe = sanitizeAttachmentUrl(updates.invoiceAttachmentUrl);
+      if (updates.invoiceAttachmentUrl && !safe) {
+        return res.status(400).json({ success: false, message: 'Invoice attachment URL must be a valid https:// URL.' });
+      }
+      updates.invoiceAttachmentUrl = safe;
+    }
     const batch = await Batch.findOneAndUpdate(
       { _id: req.params.batchId, pharmacyId: req.user.pharmacyId },
-      { $set: req.body },
-      { new: true }
+      { $set: updates },
+      { returnDocument: 'after' }
     );
     if (!batch) return res.status(404).json({ success: false, message: 'Batch not found' });
     res.json({ success: true, data: batch });

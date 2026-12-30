@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, FileCheck2, Plus, Printer, Search } from 'lucide-react';
+import { Download, FileCheck2, Paperclip, Plus, Printer, Search, Upload, X } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import api from '@/services/api';
 import { formatDate } from '@/utils/formatters';
 import { downloadCsvExport } from '@/utils/exportCsv';
+import { uploadFileToR2 } from '@/utils/uploadFile';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
@@ -30,6 +31,7 @@ export default function Prescriptions() {
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [form, setForm] = useState({
     medicineName: '',
     batchNumber: '',
@@ -41,6 +43,8 @@ export default function Prescriptions() {
     doctorName: '',
     nmcNumber: '',
     invoiceNumber: '',
+    attachmentUrl: '',
+    attachmentName: '',
   });
 
   const { data = [], isLoading, error } = useQuery({
@@ -65,7 +69,8 @@ export default function Prescriptions() {
       setShowAdd(false);
       setForm({
         medicineName: '', batchNumber: '', schedule: 'antibiotic', quantityDispensed: '1',
-        patientName: '', patientAge: '', patientPhone: '', doctorName: '', nmcNumber: '', invoiceNumber: '',
+        patientName: '', patientAge: '', patientPhone: '', doctorName: '', nmcNumber: '',
+        invoiceNumber: '', attachmentUrl: '', attachmentName: '',
       });
       queryClient.invalidateQueries({ queryKey: ['prescriptions'] });
     } catch (err) {
@@ -143,13 +148,14 @@ export default function Prescriptions() {
                 <th className="px-4 py-2.5">Patient</th>
                 <th className="px-4 py-2.5">Doctor / NMC</th>
                 <th className="px-4 py-2.5">Bill</th>
+                <th className="px-4 py-2.5 text-center">Scan</th>
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
-                <tr><td colSpan={7} className="py-10 text-center text-xs text-gray-400">Loading register...</td></tr>
+                <tr><td colSpan={8} className="py-10 text-center text-xs text-gray-400">Loading register...</td></tr>
               ) : data.length === 0 ? (
-                <tr><td colSpan={7} className="py-10 text-center text-xs text-gray-500">No prescription records logged yet.</td></tr>
+                <tr><td colSpan={8} className="py-10 text-center text-xs text-gray-500">No prescription records logged yet.</td></tr>
               ) : data.map((row) => (
                 <tr key={row._id} className="border-b border-gray-50 hover:bg-gray-50/50">
                   <td className="px-4 py-2.5 text-xs whitespace-nowrap">{formatDate(row.prescriptionDate)}</td>
@@ -172,6 +178,21 @@ export default function Prescriptions() {
                     <div className="font-mono text-gray-500">{row.nmcNumber ? `NMC ${row.nmcNumber}` : '—'}</div>
                   </td>
                   <td className="px-4 py-2.5 font-mono text-xs text-gray-600">{row.invoiceNumber || '—'}</td>
+                  <td className="px-4 py-2.5 text-center">
+                    {row.attachmentUrl ? (
+                      <a
+                        href={row.attachmentUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+                        title={row.attachmentName || 'View prescription'}
+                      >
+                        <Paperclip size={13} /> View
+                      </a>
+                    ) : (
+                      <span className="text-xs text-gray-300">—</span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -200,9 +221,56 @@ export default function Prescriptions() {
             <Input label="NMC Registration No" value={form.nmcNumber} onChange={(e) => setForm((f) => ({ ...f, nmcNumber: e.target.value }))} />
           </div>
           <Input label="Linked Bill No (optional)" value={form.invoiceNumber} onChange={(e) => setForm((f) => ({ ...f, invoiceNumber: e.target.value }))} />
+          <div className="space-y-1">
+            <span className="block text-sm font-medium text-gray-700">Prescription Scan / Photo (optional)</span>
+            {form.attachmentUrl ? (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-teal-100 bg-teal-50/60 px-3 py-2 text-xs text-teal-900">
+                <a href={form.attachmentUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1.5 font-medium hover:underline">
+                  <Paperclip size={13} className="shrink-0" />
+                  <span className="truncate">{form.attachmentName || 'Uploaded prescription'}</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, attachmentUrl: '', attachmentName: '' }))}
+                  className="shrink-0 rounded p-0.5 text-teal-700 hover:bg-teal-100"
+                  title="Remove attachment"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ) : (
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-gray-300 bg-gray-50 px-3 py-2 text-xs font-medium text-gray-700 hover:border-teal-500 hover:text-teal-700">
+                <Upload size={14} />
+                <span>{uploading ? 'Uploading...' : 'Upload PNG, JPG, WebP, or PDF (max 5 MB)'}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,application/pdf"
+                  className="hidden"
+                  disabled={uploading}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    try {
+                      setUploading(true);
+                      const uploaded = await uploadFileToR2(file, { folder: 'prescriptions', allowPdf: true });
+                      if (uploaded?.url) {
+                        setForm((f) => ({ ...f, attachmentUrl: uploaded.url, attachmentName: uploaded.name || file.name }));
+                        toast.success('Prescription attached');
+                      }
+                    } catch {
+                      // Error toast shown by helper
+                    } finally {
+                      setUploading(false);
+                    }
+                  }}
+                />
+              </label>
+            )}
+          </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setShowAdd(false)}>Cancel</Button>
-            <Button type="submit" isLoading={saving}>Save Entry</Button>
+            <Button type="submit" isLoading={saving} disabled={uploading}>Save Entry</Button>
           </div>
         </form>
       </Modal>

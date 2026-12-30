@@ -2,19 +2,22 @@ import { TableView } from '@/components/ui/TableView';
 import { t } from '@/utils/i18n';
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { PackageSearch, Search, FileText, Undo2, Plus, Trash2, CheckCircle, Pencil } from 'lucide-react';
+import { PackageSearch, Search, FileText, Undo2, Plus, Trash2, CheckCircle, Pencil, Paperclip, Upload, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import dayjs from 'dayjs';
 import api from '@/services/api';
 import { formatNPR, formatDateTime, formatDate } from '@/utils/formatters';
+import { uploadFileToR2 } from '@/utils/uploadFile';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
 
 const AddPurchaseForm = ({ onSuccess, medicines, suppliers = [] }) => {
   const queryClient = useQueryClient();
+  const [invoiceUrl, setInvoiceUrl] = useState('');
+  const [invoiceUploading, setInvoiceUploading] = useState(false);
   const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm({
     defaultValues: {
       medicineId: '',
@@ -74,6 +77,7 @@ const AddPurchaseForm = ({ onSuccess, medicines, suppliers = [] }) => {
       tradeDiscountPct: parseFloat(data.tradeDiscountPct) || 0,
       mrp: data.mrp !== '' ? parseFloat(data.mrp) : undefined,
       purchasePaymentType: data.purchasePaymentType || 'cash',
+      invoiceAttachmentUrl: invoiceUrl || '',
     });
   };
 
@@ -142,6 +146,48 @@ const AddPurchaseForm = ({ onSuccess, medicines, suppliers = [] }) => {
         <Input label="Distributor Bill No" {...register('supplierInvoiceNo')} placeholder="Optional" />
       </div>
 
+      <div className="space-y-1">
+        <span className="text-xs font-bold text-gray-500 uppercase">Distributor Bill Scan / Photo (Optional)</span>
+        {invoiceUrl ? (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-teal-100 bg-teal-50/60 px-3 py-2 text-xs text-teal-900">
+            <a href={invoiceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-medium hover:underline">
+              <Paperclip size={13} /> View uploaded bill
+            </a>
+            <button type="button" onClick={() => setInvoiceUrl('')} className="rounded p-0.5 text-teal-700 hover:bg-teal-100" title="Remove">
+              <X size={14} />
+            </button>
+          </div>
+        ) : (
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-gray-300 bg-gray-50 px-3 py-2 text-xs font-medium text-gray-700 hover:border-teal-500 hover:text-teal-700">
+            <Upload size={14} />
+            <span>{invoiceUploading ? 'Uploading...' : 'Attach Bill (PNG, JPG, WebP, or PDF)'}</span>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp,application/pdf"
+              className="hidden"
+              disabled={invoiceUploading}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                try {
+                  setInvoiceUploading(true);
+                  const uploaded = await uploadFileToR2(file, { folder: 'general', allowPdf: true });
+                  if (uploaded?.url) {
+                    setInvoiceUrl(uploaded.url);
+                    toast.success('Distributor bill attached');
+                  }
+                } catch {
+                  // toast shown by helper
+                } finally {
+                  setInvoiceUploading(false);
+                }
+              }}
+            />
+          </label>
+        )}
+      </div>
+
       {totalStock > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-100 bg-teal-50/70 px-3 py-2 text-xs text-teal-900">
           <span>Stock In: <strong>{totalStock}</strong>{wBonus > 0 ? ` (${wQty}+${wBonus} free)` : ''}</span>
@@ -152,7 +198,7 @@ const AddPurchaseForm = ({ onSuccess, medicines, suppliers = [] }) => {
 
       <div className="flex justify-end pt-3 space-x-3 border-t border-gray-100">
         <Button type="button" variant="outline" onClick={onSuccess}>{t('Cancel')}</Button>
-        <Button type="submit" isLoading={mutation.isPending}>
+        <Button type="submit" isLoading={mutation.isPending} disabled={invoiceUploading}>
           <CheckCircle size={16} className="mr-2" /> Save Purchase
         </Button>
       </div>
@@ -162,6 +208,8 @@ const AddPurchaseForm = ({ onSuccess, medicines, suppliers = [] }) => {
 
 const EditPurchaseForm = ({ batch, onSuccess }) => {
   const queryClient = useQueryClient();
+  const [invoiceUrl, setInvoiceUrl] = useState(batch.invoiceAttachmentUrl || '');
+  const [invoiceUploading, setInvoiceUploading] = useState(false);
   const { register, handleSubmit, formState: { errors } } = useForm({
     defaultValues: {
       batchNumber: batch.batchNumber,
@@ -189,6 +237,7 @@ const EditPurchaseForm = ({ batch, onSuccess }) => {
       expiryDate: `${month}/${year}`,
       quantity: parseInt(data.quantity),
       purchasePrice: parseFloat(data.purchasePrice),
+      invoiceAttachmentUrl: invoiceUrl || '',
     });
   };
 
@@ -206,9 +255,51 @@ const EditPurchaseForm = ({ batch, onSuccess }) => {
         <Input label="Unit Cost (NPR)" type="number" step="0.01" {...register('purchasePrice', { required: true, min: 0 })} />
       </div>
 
+      <div className="space-y-1">
+        <span className="text-xs font-bold text-gray-500 uppercase">Distributor Bill Scan / Photo</span>
+        {invoiceUrl ? (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-teal-100 bg-teal-50/60 px-3 py-2 text-xs text-teal-900">
+            <a href={invoiceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-medium hover:underline">
+              <Paperclip size={13} /> View uploaded bill
+            </a>
+            <button type="button" onClick={() => setInvoiceUrl('')} className="rounded p-0.5 text-teal-700 hover:bg-teal-100" title="Remove">
+              <X size={14} />
+            </button>
+          </div>
+        ) : (
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-gray-300 bg-gray-50 px-3 py-2 text-xs font-medium text-gray-700 hover:border-teal-500 hover:text-teal-700">
+            <Upload size={14} />
+            <span>{invoiceUploading ? 'Uploading...' : 'Attach Bill (PNG, JPG, WebP, or PDF)'}</span>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp,application/pdf"
+              className="hidden"
+              disabled={invoiceUploading}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                try {
+                  setInvoiceUploading(true);
+                  const uploaded = await uploadFileToR2(file, { folder: 'general', allowPdf: true });
+                  if (uploaded?.url) {
+                    setInvoiceUrl(uploaded.url);
+                    toast.success('Distributor bill attached');
+                  }
+                } catch {
+                  // toast shown by helper
+                } finally {
+                  setInvoiceUploading(false);
+                }
+              }}
+            />
+          </label>
+        )}
+      </div>
+
       <div className="flex justify-end pt-4 space-x-3 border-t border-gray-100 mt-4">
         <Button type="button" variant="outline" onClick={onSuccess}>{t('Cancel')}</Button>
-        <Button type="submit" isLoading={mutation.isPending}>
+        <Button type="submit" isLoading={mutation.isPending} disabled={invoiceUploading}>
           <CheckCircle size={16} className="mr-2" /> Update Purchase
         </Button>
       </div>
@@ -327,7 +418,18 @@ const PurchaseHistory = () => {
                        </span>
                     </td>
                     <td className="py-3.5 px-5 text-right">
-                       <div className="flex justify-end space-x-1">
+                       <div className="flex justify-end items-center space-x-1">
+                         {batch.invoiceAttachmentUrl && (
+                           <a
+                             href={batch.invoiceAttachmentUrl}
+                             target="_blank"
+                             rel="noopener noreferrer"
+                             className="text-teal-700 hover:text-teal-900 p-1.5 hover:bg-teal-50 rounded bg-white border border-transparent hover:border-teal-100 shadow-sm transition-all"
+                             title="View distributor bill"
+                           >
+                             <Paperclip size={15} />
+                           </a>
+                         )}
                          {batch.quantity > 0 ? (
                            <Link to={`/purchases/return?batchId=${batch._id}`}>
                              <Button variant="ghostTeal" size="sm" className="h-8 shadow-sm flex items-center">

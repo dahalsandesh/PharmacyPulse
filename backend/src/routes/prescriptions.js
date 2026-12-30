@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const PrescriptionLog = require('../models/PrescriptionLog');
 const { authenticate, checkSubscription } = require('../middleware/auth');
+const { sanitizeAttachmentUrl } = require('../services/storage.service');
 
 router.use(authenticate, checkSubscription);
 
@@ -65,6 +66,8 @@ router.post('/', async (req, res, next) => {
       nmcNumber = '',
       invoiceNumber = '',
       prescriptionDate,
+      attachmentUrl = '',
+      attachmentName = '',
       notes = '',
     } = req.body || {};
 
@@ -72,6 +75,14 @@ router.post('/', async (req, res, next) => {
       return res.status(400).json({
         success: false,
         message: 'Medicine, patient name, doctor name, and quantity are required.',
+      });
+    }
+
+    const safeAttachmentUrl = sanitizeAttachmentUrl(attachmentUrl);
+    if (attachmentUrl && !safeAttachmentUrl) {
+      return res.status(400).json({
+        success: false,
+        message: 'Attachment URL must be a valid https:// URL.',
       });
     }
 
@@ -90,6 +101,8 @@ router.post('/', async (req, res, next) => {
       nmcNumber: String(nmcNumber || '').trim(),
       invoiceNumber: String(invoiceNumber || '').trim(),
       prescriptionDate: prescriptionDate ? new Date(prescriptionDate) : new Date(),
+      attachmentUrl: safeAttachmentUrl,
+      attachmentName: safeAttachmentUrl ? String(attachmentName || '').trim().slice(0, 120) : '',
       notes: String(notes || '').trim(),
       dispensedBy: req.user._id,
     });

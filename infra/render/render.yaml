@@ -31,7 +31,7 @@ services:
       - key: R2_ENDPOINT
         sync: false
       - key: R2_BUCKET
-        value: pasal-os
+        value: pharmacypulse
       - key: R2_PREFIX
         value: pharmacypulse
       - key: R2_REGION

@@ -1,7 +1,6 @@
 /**
  * Lightweight Cloudflare R2 (S3-compatible) storage service.
- * Strictly namespaces all objects under `<R2_PREFIX>/` (default: `pharmacypulse/`)
- * so sharing the `pasal-os` bucket never collides with PasalOS files.
+ * Strictly namespaces all objects under `<R2_PREFIX>/` (default: `pharmacypulse/`).
  */
 const crypto = require('crypto');
 const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
@@ -31,7 +30,7 @@ function normalizeR2Endpoint(rawEndpoint = '', bucket = '') {
 
 function getR2Config() {
   const env = getEnv();
-  const bucket = env.r2Bucket || 'pasal-os';
+  const bucket = env.r2Bucket || 'pharmacypulse';
   const endpoint = normalizeR2Endpoint(env.r2Endpoint, bucket);
   const prefix = String(env.r2Prefix || 'pharmacypulse').trim().replace(/^\/+|\/+$/g, '') || 'pharmacypulse';
   const publicUrl = String(env.r2PublicUrl || '').trim().replace(/\/+$/, '');

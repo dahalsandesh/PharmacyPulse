@@ -11,14 +11,30 @@ import { useBranding, DEFAULTS, DEFAULT_BILLING_SETTINGS, DEFAULT_UI_PREFERENCES
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 
-const readImageFile = (file, onDone) => {
+const readImageFile = (file, onDone, folder = 'logos') => {
   if (!file) return;
-  if (file.size > 200 * 1024) {
-    toast.error('Choose an image under 200 KB');
+  if (file.size > 2 * 1024 * 1024) {
+    toast.error('Choose an image under 2 MB');
     return;
   }
   const reader = new FileReader();
-  reader.onload = () => onDone(reader.result);
+  reader.onload = async () => {
+    const dataUrl = reader.result;
+    // Automatically store in Cloudflare R2 (pharmacypulse/ prefix) when configured; fall back to inline base64
+    try {
+      const res = await api.post('/uploads/image', { dataUrl, folder });
+      if (res?.data?.url) {
+        onDone(res.data.url);
+        return;
+      }
+    } catch {
+      if (file.size > 200 * 1024) {
+        toast.error('Image exceeds 200 KB (enable R2 storage for larger files)');
+        return;
+      }
+    }
+    onDone(dataUrl);
+  };
   reader.readAsDataURL(file);
 };
 
@@ -83,7 +99,7 @@ const Form = ({ initial }) => {
         <div className="flex items-center justify-between gap-3">
           <label className="block flex-1 text-sm font-medium">
             Shop Logo for Receipts (optional, PNG/JPG/WebP &lt; 200 KB)
-            <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => readImageFile(e.target.files[0], (v) => set('receiptLogo', v))} className="mt-1 block w-full text-sm" />
+            <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => readImageFile(e.target.files[0], (v) => set('receiptLogo', v), 'logos')} className="mt-1 block w-full text-sm" />
           </label>
           {form.receiptLogo && (
             <div className="relative shrink-0">
@@ -198,7 +214,7 @@ const Form = ({ initial }) => {
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
-                onChange={(e) => readImageFile(e.target.files[0], (v) => setBilling('esewaQrImage', v))}
+                onChange={(e) => readImageFile(e.target.files[0], (v) => setBilling('esewaQrImage', v), 'qr')}
                 className="mt-1 block w-full text-xs"
               />
             </label>
@@ -228,7 +244,7 @@ const Form = ({ initial }) => {
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
-                onChange={(e) => readImageFile(e.target.files[0], (v) => setBilling('khaltiQrImage', v))}
+                onChange={(e) => readImageFile(e.target.files[0], (v) => setBilling('khaltiQrImage', v), 'qr')}
                 className="mt-1 block w-full text-xs"
               />
             </label>

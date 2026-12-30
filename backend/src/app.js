@@ -118,6 +118,7 @@ function createApp() {
   app.use('/api/attendance', require('./routes/attendance'));
   app.use('/api/shift-close', require('./routes/shiftClose'));
   app.use('/api/prescriptions', require('./routes/prescriptions'));
+  app.use('/api/uploads', require('./routes/uploads'));
   app.use('/api/export', require('./routes/export').router);
 
   // Serve built frontend when running single-server outside Vercel

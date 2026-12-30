@@ -35,13 +35,15 @@ router.put('/', authorize('admin'), async (req, res, next) => {
       uiPreferences,
     } = req.body;
 
-    if (logo && !/^data:image\/(png|jpeg|webp);base64,/.test(logo)) {
-      return res.status(400).json({ success: false, message: 'Logo must be a PNG, JPG or WebP image' });
+    const isValidImg = (val) =>
+      !val ||
+      /^data:image\/(png|jpeg|webp);base64,/.test(val) ||
+      /^https:\/\//i.test(val);
+    if (!isValidImg(logo)) {
+      return res.status(400).json({ success: false, message: 'Logo must be a PNG, JPG or WebP image (or HTTPS URL)' });
     }
-
-    const isValidImg = (val) => !val || /^data:image\/(png|jpeg|webp);base64,/.test(val);
     if (billingSettings && (!isValidImg(billingSettings.esewaQrImage) || !isValidImg(billingSettings.khaltiQrImage))) {
-      return res.status(400).json({ success: false, message: 'QR images must be PNG, JPG or WebP' });
+      return res.status(400).json({ success: false, message: 'QR images must be PNG, JPG or WebP (or HTTPS URL)' });
     }
 
     const existingBranding = req.pharmacy.branding || {};

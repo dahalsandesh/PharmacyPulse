@@ -10,6 +10,7 @@ const {
   getNepalDateKey,
   getNepalMonthKey,
   evaluateLateness,
+  resolveUserShift,
   isOffDayOrHoliday,
 } = require('../utils/geo');
 
@@ -24,9 +25,11 @@ function getAttendanceConfig(pharmacy) {
     longitude: typeof s.longitude === 'number' ? s.longitude : null,
     radiusMeters: Number(s.radiusMeters) || 50,
     maxAccuracyMeters: Number(s.maxAccuracyMeters) || 120,
+    shiftMode: s.shiftMode === 'shifts' ? 'shifts' : 'flexible',
     shiftStart: s.shiftStart || '09:00',
     shiftEnd: s.shiftEnd || '19:00',
     graceMinutes: s.graceMinutes !== undefined ? Number(s.graceMinutes) : 15,
+    shifts: Array.isArray(s.shifts) ? s.shifts : [],
     weeklyOffDays: Array.isArray(s.weeklyOffDays) ? s.weeklyOffDays : [6],
     holidays: Array.isArray(s.holidays) ? s.holidays : [],
     allowedWifiIp: s.allowedWifiIp || '',
@@ -109,12 +112,26 @@ router.get('/config', async (req, res, next) => {
   try {
     const cfg = getAttendanceConfig(req.pharmacy);
     const todayKey = getNepalDateKey();
-    const todayRecord = await Attendance.findOne({
+    const yesterdayKey = getNepalDateKey(Date.now() - 86400000);
+    // Find today's record OR an unclosed overnight night-shift session from yesterday (<=20h old)
+    let activeRecord = await Attendance.findOne({
       pharmacyId: req.user.pharmacyId,
       userId: req.user._id,
       dateKey: todayKey,
     }).lean();
+    if (!activeRecord) {
+      const openYesterday = await Attendance.findOne({
+        pharmacyId: req.user.pharmacyId,
+        userId: req.user._id,
+        dateKey: yesterdayKey,
+        clockOut: null,
+      }).lean();
+      if (openYesterday?.clockIn && Date.now() - new Date(openYesterday.clockIn.at).getTime() <= 20 * 3600 * 1000) {
+        activeRecord = openYesterday;
+      }
+    }
 
+    const assignedShift = resolveUserShift(req.user, cfg);
     const dayInfo = isOffDayOrHoliday(new Date(), cfg);
     res.json({
       success: true,
@@ -124,9 +141,10 @@ router.get('/config', async (req, res, next) => {
           // Only admins see allowedWifiIp configuration detail
           allowedWifiIp: req.user.role === 'admin' ? cfg.allowedWifiIp : undefined,
         },
+        assignedShift,
         todayKey,
         dayInfo,
-        todayRecord,
+        todayRecord: activeRecord,
       },
     });
   } catch (err) {
@@ -156,15 +174,30 @@ router.put('/config', authorize('admin'), async (req, res, next) => {
           .map((h) => ({ date: String(h.date), name: String(h.name).trim().slice(0, 80) }))
       : (cur.holidays || []);
 
+    const shifts = Array.isArray(body.shifts)
+      ? body.shifts
+          .filter((sh) => sh && String(sh.name || '').trim() && sh.start && sh.end)
+          .map((sh, i) => ({
+            id: String(sh.id || `shift_${i}_${Date.now()}`).trim().slice(0, 40),
+            name: String(sh.name).trim().slice(0, 40),
+            start: String(sh.start).trim(),
+            end: String(sh.end).trim(),
+            graceMinutes: Math.min(120, Math.max(0, parseInt(sh.graceMinutes ?? 15, 10) || 0)),
+            overnight: Boolean(sh.overnight || sh.end <= sh.start),
+          }))
+      : (Array.isArray(cur.shifts) ? cur.shifts : []);
+
     req.pharmacy.attendanceSettings = {
       officeName: String(body.officeName ?? cur.officeName ?? 'Main Branch').trim().slice(0, 80),
       latitude: nextLat,
       longitude: nextLng,
       radiusMeters: Math.min(500, Math.max(20, parseInt(body.radiusMeters ?? cur.radiusMeters ?? 50, 10) || 50)),
       maxAccuracyMeters: Math.min(500, Math.max(30, parseInt(body.maxAccuracyMeters ?? cur.maxAccuracyMeters ?? 120, 10) || 120)),
+      shiftMode: body.shiftMode === 'shifts' ? 'shifts' : (body.shiftMode === 'flexible' ? 'flexible' : (cur.shiftMode || 'flexible')),
       shiftStart: String(body.shiftStart ?? cur.shiftStart ?? '09:00').trim(),
       shiftEnd: String(body.shiftEnd ?? cur.shiftEnd ?? '19:00').trim(),
       graceMinutes: Math.min(120, Math.max(0, parseInt(body.graceMinutes ?? cur.graceMinutes ?? 15, 10) || 0)),
+      shifts,
       weeklyOffDays: [...new Set(weeklyOffDays)],
       holidays,
       allowedWifiIp: String(body.allowedWifiIp ?? cur.allowedWifiIp ?? '').trim().slice(0, 64),
@@ -200,18 +233,22 @@ router.post('/clock-in', async (req, res, next) => {
       return res.status(409).json({ success: false, message: 'Already clocked in today.' });
     }
 
+    const shift = resolveUserShift(req.user, cfg);
     const dayInfo = isOffDayOrHoliday(now, cfg);
     const lateness = dayInfo.isHoliday
       ? { status: 'holiday', lateMinutes: 0 }
       : dayInfo.isOffDay
         ? { status: 'off_day', lateMinutes: 0 }
-        : evaluateLateness(now, cfg.shiftStart, cfg.graceMinutes);
+        : shift.isFlexible
+          ? { status: 'present', lateMinutes: 0 }
+          : evaluateLateness(now, shift.start, shift.graceMinutes);
 
     const record = await Attendance.create({
       pharmacyId: req.user.pharmacyId,
       userId: req.user._id,
       dateKey,
       monthKey,
+      shiftName: shift.name || 'Flexible',
       status: lateness.status,
       lateMinutes: lateness.lateMinutes,
       flagged: check.punch.suspiciousFlags.length > 0,
@@ -235,11 +272,24 @@ router.post('/clock-out', async (req, res, next) => {
 
     const now = check.punch.at;
     const dateKey = getNepalDateKey(now);
-    const record = await Attendance.findOne({
+    const yesterdayKey = getNepalDateKey(now.getTime() - 86400000);
+    let record = await Attendance.findOne({
       pharmacyId: req.user.pharmacyId,
       userId: req.user._id,
       dateKey,
     });
+    // Support overnight / 24hr night shifts crossing midnight (open session from yesterday <= 20h)
+    if (!record?.clockIn) {
+      const openYesterday = await Attendance.findOne({
+        pharmacyId: req.user.pharmacyId,
+        userId: req.user._id,
+        dateKey: yesterdayKey,
+        clockOut: null,
+      });
+      if (openYesterday?.clockIn && now.getTime() - new Date(openYesterday.clockIn.at).getTime() <= 20 * 3600 * 1000) {
+        record = openYesterday;
+      }
+    }
 
     if (!record?.clockIn) {
       return res.status(400).json({ success: false, message: 'Please clock in first today.' });

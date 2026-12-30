@@ -25,7 +25,7 @@ const PharmacyModal = ({ isOpen, onClose, pharmacy }) => {
   const [features, setFeatures] = useState({});
 
   const { register, handleSubmit, reset, formState: { errors } } = useForm({
-    defaultValues: { name: '', ownerName: '', phone: '', email: '', address: '' },
+    defaultValues: { name: '', ownerName: '', phone: '', email: '', address: '', adminEmail: '', adminPassword: '' },
   });
 
   useEffect(() => {
@@ -36,6 +36,8 @@ const PharmacyModal = ({ isOpen, onClose, pharmacy }) => {
       phone: pharmacy?.phone || '',
       email: pharmacy?.email || '',
       address: pharmacy?.address || '',
+      adminEmail: '',
+      adminPassword: '',
     });
     const nextFeatures = {};
     for (const [key, , def] of FEATURE_LIST) {
@@ -69,6 +71,21 @@ const PharmacyModal = ({ isOpen, onClose, pharmacy }) => {
           <Input label="Email" type="email" {...register('email')} />
           <Input label="Address" className="md:col-span-2" {...register('address')} />
         </div>
+
+        {!isEditing && (
+          <div className="border-t border-gray-100 pt-3">
+            <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-gray-500">
+              Primary Owner / Admin Login (optional — creates in one step)
+            </h3>
+            <p className="mb-2 text-[11px] text-gray-500">
+              The owner creates Managers, Pharmacists &amp; Cashiers inside their own workspace.
+            </p>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <Input label="Owner Login Email" type="email" {...register('adminEmail')} placeholder="owner@pharmacy.com" />
+              <Input label="Temporary Password (6+)" type="password" {...register('adminPassword')} />
+            </div>
+          </div>
+        )}
 
         <div className="border-t border-gray-100 pt-3">
           <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-gray-500">

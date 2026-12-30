@@ -84,6 +84,7 @@ export default function Attendance() {
     enabled: Boolean(cfgRes?.config?.enabled && canViewTeam && tab === 'team'),
   });
 
+  const assignedShift = cfgRes?.assignedShift;
   const config = cfgRes?.config;
   const todayRecord = cfgRes?.todayRecord;
   const dayInfo = cfgRes?.dayInfo || {};
@@ -167,7 +168,9 @@ export default function Attendance() {
                 )}
               </div>
               <div className="text-xs text-gray-500">
-                Shift {config.shiftStart}–{config.shiftEnd} · Grace {config.graceMinutes}m · Radius {config.radiusMeters}m
+                {assignedShift?.isFlexible || config.shiftMode === 'flexible'
+                  ? `Flexible / Open hours · Radius ${config.radiusMeters}m`
+                  : `${assignedShift?.name || `${config.shiftStart}–${config.shiftEnd}`} · Grace ${assignedShift?.graceMinutes ?? config.graceMinutes}m · Radius ${config.radiusMeters}m`}
               </div>
               {todayRecord?.clockIn && (
                 <div className="flex flex-wrap items-center gap-3 pt-1 text-xs font-medium text-gray-700">
@@ -223,6 +226,7 @@ export default function Attendance() {
                 <thead>
                   <tr className="border-b border-gray-100 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                     <th className="px-5 py-2.5">Date</th>
+                    <th className="px-4 py-2.5">Shift</th>
                     <th className="px-4 py-2.5">In</th>
                     <th className="px-4 py-2.5">Out</th>
                     <th className="px-4 py-2.5 text-right">Worked</th>
@@ -231,10 +235,11 @@ export default function Attendance() {
                 </thead>
                 <tbody>
                   {myRecords.length === 0 ? (
-                    <tr><td colSpan={5} className="py-10 text-center text-xs text-gray-500">No attendance logged for {month}.</td></tr>
+                    <tr><td colSpan={6} className="py-10 text-center text-xs text-gray-500">No attendance logged for {month}.</td></tr>
                   ) : myRecords.map((r) => (
                     <tr key={r._id} className={`border-b border-gray-50 ${r.flagged ? 'bg-red-50/40' : r.status === 'late' ? 'bg-amber-50/30' : ''}`}>
                       <td className="px-5 py-2.5 font-mono text-xs font-medium">{r.dateKey}</td>
+                      <td className="px-4 py-2.5 text-xs text-gray-600">{r.shiftName || 'Flexible'}</td>
                       <td className="px-4 py-2.5 text-xs">{r.clockIn ? dayjs(r.clockIn.at).format('hh:mm A') : '—'}</td>
                       <td className="px-4 py-2.5 text-xs">{r.clockOut ? dayjs(r.clockOut.at).format('hh:mm A') : '—'}</td>
                       <td className="px-4 py-2.5 text-right text-xs font-semibold tabular-nums">{r.workedMinutes ? fmtMinutes(r.workedMinutes) : '—'}</td>
@@ -282,7 +287,7 @@ export default function Attendance() {
                   <tr key={r._id} className={`border-b border-gray-50 ${r.flagged ? 'bg-red-50/50' : r.status === 'late' ? 'bg-amber-50/40' : ''}`}>
                     <td className="px-5 py-2.5">
                       <div className="font-semibold text-gray-900">{r.userId?.name || '—'}</div>
-                      <div className="text-[11px] capitalize text-gray-500">{r.userId?.role}</div>
+                      <div className="text-[11px] capitalize text-gray-500">{r.userId?.role === 'staff' ? 'Pharmacist / Staff' : r.userId?.role} · {r.shiftName || 'Flexible'}</div>
                     </td>
                     <td className="px-4 py-2.5 font-mono text-xs">{r.dateKey}</td>
                     <td className="px-4 py-2.5 text-xs">
@@ -394,10 +399,115 @@ function AttendanceSettingsForm({ initial, onSaved }) {
         <Input label="Allowed Radius (m)" type="number" min="20" max="500" value={form.radiusMeters ?? 50} onChange={(e) => setForm((f) => ({ ...f, radiusMeters: e.target.value }))} />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Input label="Shift Start" type="time" value={form.shiftStart || '09:00'} onChange={(e) => setForm((f) => ({ ...f, shiftStart: e.target.value }))} />
-        <Input label="Shift End" type="time" value={form.shiftEnd || '19:00'} onChange={(e) => setForm((f) => ({ ...f, shiftEnd: e.target.value }))} />
-        <Input label="Grace Minutes" type="number" min="0" max="120" value={form.graceMinutes ?? 15} onChange={(e) => setForm((f) => ({ ...f, graceMinutes: e.target.value }))} />
+      <div className="space-y-2">
+        <div className="text-xs font-semibold uppercase tracking-wider text-gray-500">Shift Mode</div>
+        <div className="inline-flex rounded-lg border border-gray-200 bg-gray-100 p-0.5 text-xs font-semibold">
+          {[
+            ['flexible', 'Flexible / Open Hours'],
+            ['shifts', 'Multiple Fixed Shifts (24hr / Rotating)'],
+          ].map(([mode, label]) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => setForm((f) => ({ ...f, shiftMode: mode }))}
+              className={`rounded-md px-3 py-1.5 transition ${
+                (form.shiftMode || 'flexible') === mode ? 'bg-teal-700 text-white shadow-sm' : 'text-gray-600'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {(form.shiftMode || 'flexible') === 'flexible' ? (
+          <p className="text-xs text-gray-500">
+            Tracks clock-in/out times and total worked hours without marking anyone &ldquo;Late&rdquo; — ideal for small or flexible pharmacies.
+          </p>
+        ) : (
+          <div className="space-y-2.5 rounded-xl border border-gray-200 bg-gray-50/50 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-gray-700">Shift Templates (assign per employee in Team &amp; Roles)</span>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm((f) => ({
+                      ...f,
+                      shifts: [
+                        { id: 'morning', name: 'Morning', start: '06:00', end: '14:00', graceMinutes: 15, overnight: false },
+                        { id: 'evening', name: 'Evening', start: '14:00', end: '22:00', graceMinutes: 15, overnight: false },
+                        { id: 'night', name: 'Night', start: '22:00', end: '06:00', graceMinutes: 15, overnight: true },
+                      ],
+                    }))
+                  }
+                  className="rounded-md border border-teal-200 bg-teal-50 px-2 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
+                >
+                  Load 24hr Preset
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm((f) => ({
+                      ...f,
+                      shifts: [
+                        ...(f.shifts || []),
+                        { id: `shift_${Date.now()}`, name: 'Shift', start: '09:00', end: '17:00', graceMinutes: 15, overnight: false },
+                      ],
+                    }))
+                  }
+                  className="inline-flex items-center rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-700 hover:bg-gray-100"
+                >
+                  <Plus size={12} className="mr-0.5" /> Add Shift
+                </button>
+              </div>
+            </div>
+
+            {(form.shifts || []).length === 0 ? (
+              <div className="text-xs text-gray-500">No shifts defined yet — click &ldquo;Load 24hr Preset&rdquo; or &ldquo;Add Shift&rdquo;.</div>
+            ) : (
+              <div className="space-y-2">
+                {form.shifts.map((sh, idx) => (
+                  <div key={sh.id || idx} className="grid grid-cols-2 items-center gap-2 rounded-lg border border-gray-200 bg-white p-2 sm:grid-cols-6">
+                    <input
+                      type="text"
+                      value={sh.name}
+                      onChange={(e) => setForm((f) => ({ ...f, shifts: f.shifts.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x)) }))}
+                      placeholder="Name"
+                      className="col-span-2 h-8 rounded border border-gray-200 px-2 text-xs font-medium"
+                    />
+                    <input
+                      type="time"
+                      value={sh.start}
+                      onChange={(e) => setForm((f) => ({ ...f, shifts: f.shifts.map((x, i) => (i === idx ? { ...x, start: e.target.value, overnight: x.end <= e.target.value } : x)) }))}
+                      className="h-8 rounded border border-gray-200 px-1.5 text-xs"
+                    />
+                    <input
+                      type="time"
+                      value={sh.end}
+                      onChange={(e) => setForm((f) => ({ ...f, shifts: f.shifts.map((x, i) => (i === idx ? { ...x, end: e.target.value, overnight: e.target.value <= x.start } : x)) }))}
+                      className="h-8 rounded border border-gray-200 px-1.5 text-xs"
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      max="120"
+                      value={sh.graceMinutes ?? 15}
+                      onChange={(e) => setForm((f) => ({ ...f, shifts: f.shifts.map((x, i) => (i === idx ? { ...x, graceMinutes: Number(e.target.value) || 0 } : x)) }))}
+                      title="Grace minutes"
+                      className="h-8 rounded border border-gray-200 px-2 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setForm((f) => ({ ...f, shifts: f.shifts.filter((_, i) => i !== idx) }))}
+                      className="inline-flex h-8 items-center justify-center rounded border border-red-100 text-red-500 hover:bg-red-50"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="space-y-2">

@@ -61,6 +61,31 @@ function evaluateLateness(clockInDate, shiftStart = '09:00', graceMinutes = 15) 
   return { status: 'present', lateMinutes: 0 };
 }
 
+function resolveUserShift(user = {}, cfg = {}) {
+  if (cfg.shiftMode === 'flexible' && !user.assignedShiftId) {
+    return { id: 'flexible', name: 'Flexible', isFlexible: true };
+  }
+  const shifts = Array.isArray(cfg.shifts) ? cfg.shifts : [];
+  if (user.assignedShiftId) {
+    const found = shifts.find((s) => s.id === user.assignedShiftId);
+    if (found) {
+      return { ...found, isFlexible: false };
+    }
+  }
+  if (cfg.shiftMode === 'flexible') {
+    return { id: 'flexible', name: 'Flexible', isFlexible: true };
+  }
+  return {
+    id: 'default',
+    name: `${cfg.shiftStart || '09:00'}–${cfg.shiftEnd || '19:00'}`,
+    start: cfg.shiftStart || '09:00',
+    end: cfg.shiftEnd || '19:00',
+    graceMinutes: cfg.graceMinutes ?? 15,
+    overnight: false,
+    isFlexible: false,
+  };
+}
+
 function isOffDayOrHoliday(date = new Date(), settings = {}) {
   const dateKey = getNepalDateKey(date);
   const dow = getNepalDayOfWeek(date);
@@ -79,5 +104,6 @@ module.exports = {
   getNepalMonthKey,
   getNepalDayOfWeek,
   evaluateLateness,
+  resolveUserShift,
   isOffDayOrHoliday,
 };

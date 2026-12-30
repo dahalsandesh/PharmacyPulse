@@ -18,9 +18,9 @@ const TopNav = ({ toggleSidebar, isSidebarOpen }) => {
   const isPharmacyAdmin = user?.role === 'admin';
   const isPharmacyManager = user?.role === 'manager';
   const roleSwitchOptions = isPharmacyAdmin
-    ? [['admin', 'Admin'], ['manager', 'Manager'], ['staff', 'Cashier']]
+    ? [['admin', 'Admin'], ['manager', 'Manager'], ['staff', 'Staff']]
     : isPharmacyManager
-      ? [['manager', 'Manager'], ['staff', 'Cashier']]
+      ? [['manager', 'Manager'], ['staff', 'Staff']]
       : [];
   const activePreviewRole = isPharmacyAdmin
     ? (['admin', 'manager', 'staff'].includes(viewAsRole) ? viewAsRole : 'admin')

@@ -21,6 +21,7 @@ const attendanceSchema = new Schema({
   userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   dateKey: { type: String, required: true }, // YYYY-MM-DD in Asia/Kathmandu
   monthKey: { type: String, required: true, index: true }, // YYYY-MM
+  shiftName: { type: String, default: 'Flexible', trim: true, maxlength: 40 },
   status: {
     type: String,
     enum: ['present', 'late', 'half_day', 'absent', 'off_day', 'holiday'],

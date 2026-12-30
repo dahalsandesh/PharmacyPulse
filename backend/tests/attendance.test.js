@@ -124,4 +124,51 @@ describe('GPS attendance geofencing, anti-spoof checks, IP soft flag & tenant is
     expect(recA.body.data).toHaveLength(1);
     expect(recB.body.data).toHaveLength(0);
   });
+
+  it('supports flexible mode (no false late flag) and closes overnight night-shift sessions from yesterday', async () => {
+    const Attendance = require('../src/models/Attendance');
+    const { getNepalDateKey, getNepalMonthKey } = require('../src/utils/geo');
+    const { pharmacy, user, authHeader } = await seedTenant();
+    await Pharmacy.findByIdAndUpdate(pharmacy._id, {
+      'features.enableAttendance': true,
+      attendanceSettings: {
+        officeName: '24hr Hospital Pharmacy',
+        latitude: OFFICE_LAT,
+        longitude: OFFICE_LNG,
+        radiusMeters: 50,
+        shiftMode: 'flexible',
+        shifts: [{ id: 'night', name: 'Night', start: '22:00', end: '06:00', graceMinutes: 15, overnight: true }],
+        weeklyOffDays: [],
+      },
+    });
+
+    // Seed an open night-shift session started 8 hours ago (yesterday in Nepal time)
+    const eightHoursAgo = new Date(Date.now() - 8 * 3600 * 1000);
+    const yesterdayKey = getNepalDateKey(Date.now() - 86400000);
+    await Attendance.create({
+      pharmacyId: pharmacy._id,
+      userId: user._id,
+      dateKey: yesterdayKey,
+      monthKey: getNepalMonthKey(eightHoursAgo),
+      shiftName: 'Night',
+      status: 'present',
+      clockIn: {
+        at: eightHoursAgo,
+        lat: OFFICE_LAT,
+        lng: OFFICE_LNG,
+        accuracyMeters: 10,
+        distanceMeters: 5,
+      },
+    });
+
+    // Clocking out now closes yesterday's night shift and computes ~480 workedMinutes
+    const outRes = await api()
+      .post('/api/attendance/clock-out')
+      .set('Authorization', authHeader)
+      .send({ lat: OFFICE_LAT, lng: OFFICE_LNG, accuracyMeters: 10 });
+    expect(outRes.status).toBe(200);
+    expect(outRes.body.data.dateKey).toBe(yesterdayKey);
+    expect(outRes.body.data.shiftName).toBe('Night');
+    expect(outRes.body.data.workedMinutes).toBeGreaterThanOrEqual(479);
+  });
 });

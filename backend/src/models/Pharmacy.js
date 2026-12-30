@@ -77,9 +77,22 @@ const pharmacySchema = new Schema({
     longitude: { type: Number, default: null },
     radiusMeters: { type: Number, default: 50, min: 20, max: 500 },
     maxAccuracyMeters: { type: Number, default: 120, min: 30, max: 500 },
+    // 'flexible' = open hours (no false Late penalties); 'shifts' = named shifts (supports 24hr & night)
+    shiftMode: { type: String, enum: ['flexible', 'shifts'], default: 'flexible' },
     shiftStart: { type: String, default: '09:00', trim: true },
     shiftEnd: { type: String, default: '19:00', trim: true },
     graceMinutes: { type: Number, default: 15, min: 0, max: 120 },
+    shifts: {
+      type: [{
+        id: { type: String, required: true, trim: true, maxlength: 40 },
+        name: { type: String, required: true, trim: true, maxlength: 40 },
+        start: { type: String, required: true, trim: true }, // HH:mm
+        end: { type: String, required: true, trim: true },   // HH:mm
+        graceMinutes: { type: Number, default: 15, min: 0, max: 120 },
+        overnight: { type: Boolean, default: false },
+      }],
+      default: [],
+    },
     weeklyOffDays: { type: [Number], default: [6] }, // 6 = Saturday (Nepal)
     holidays: {
       type: [{

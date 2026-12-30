@@ -12,6 +12,8 @@ const userSchema = new Schema({
     default: 'staff'
   },
   pharmacyId: { type: Schema.Types.ObjectId, ref: 'Pharmacy', default: null },
+  // Empty string = flexible / pharmacy default shift
+  assignedShiftId: { type: String, default: '', trim: true, maxlength: 40 },
   isActive: { type: Boolean, default: true },
 }, { timestamps: true });
 

@@ -81,12 +81,34 @@ router.get('/pharmacies', async (req, res, next) => {
   }
 });
 
-// POST /api/admin/pharmacies
+// POST /api/admin/pharmacies — Optionally creates primary Owner/Admin account in one step
 router.post('/pharmacies', async (req, res, next) => {
   try {
-    const { name, address, phone, email, ownerName, subscription } = req.body;
+    const {
+      name,
+      address,
+      phone,
+      email,
+      ownerName,
+      subscription,
+      features,
+      adminEmail,
+      adminPassword,
+      adminName,
+    } = req.body;
     if (!name) {
       return res.status(400).json({ success: false, message: 'Pharmacy name is required' });
+    }
+
+    const wantAdmin = Boolean(adminEmail && String(adminEmail).trim());
+    if (wantAdmin) {
+      const normalized = String(adminEmail).trim().toLowerCase();
+      if (!adminPassword || String(adminPassword).length < 6) {
+        return res.status(400).json({ success: false, message: 'Owner/Admin password must be at least 6 characters' });
+      }
+      if (await User.findOne({ email: normalized })) {
+        return res.status(409).json({ success: false, message: 'Owner/Admin email already in use' });
+      }
     }
 
     const pharmacy = await Pharmacy.create({
@@ -96,17 +118,29 @@ router.post('/pharmacies', async (req, res, next) => {
       email,
       ownerName,
       subscription: subscription || { plan: 'free', isActive: true },
+      ...(features && typeof features === 'object' ? { features } : {}),
     });
+
+    let createdAdmin = null;
+    if (wantAdmin) {
+      createdAdmin = await User.create({
+        name: String(adminName || ownerName || `${name} Owner`).trim(),
+        email: String(adminEmail).trim().toLowerCase(),
+        password: String(adminPassword),
+        role: 'admin',
+        pharmacyId: pharmacy._id,
+      });
+    }
 
     await logPlatformEvent(req, {
       category: 'pharmacy',
       action: 'Pharmacy created',
       targetPharmacyId: pharmacy._id,
       targetPharmacyName: pharmacy.name,
-      details: `Created pharmacy ${pharmacy.name} (${pharmacy.subscription?.plan || 'free'})`,
+      details: `Created pharmacy ${pharmacy.name} (${pharmacy.subscription?.plan || 'free'})${createdAdmin ? ` + owner ${createdAdmin.email}` : ''}`,
     });
 
-    res.status(201).json({ success: true, data: pharmacy });
+    res.status(201).json({ success: true, data: pharmacy, owner: createdAdmin });
   } catch (err) {
     next(err);
   }

@@ -52,6 +52,12 @@ const Records = ({ type }) => {
   };
   const list = useQuery({ queryKey: [type], queryFn: () => api.get(url), enabled: allowed });
   const pharmacies = useQuery({ queryKey: ['adminPharmacies'], queryFn: () => api.get('/admin/pharmacies'), enabled: type === 'users' && allowed });
+  const attendanceCfg = useQuery({
+    queryKey: ['attendanceConfig'],
+    queryFn: () => api.get('/attendance/config').then((r) => r.data?.config),
+    enabled: type === 'staff' && allowed,
+  });
+  const shifts = attendanceCfg.data?.shifts || [];
 
   if (!allowed) return <Navigate to="/" replace />;
 
@@ -100,7 +106,7 @@ const Records = ({ type }) => {
                           : row.role === 'superadmin' ? 'bg-purple-50 text-purple-700'
                           : 'bg-gray-100 text-gray-700'
                       }`}>
-                        {row.role === 'staff' ? 'Staff / Cashier' : row.role}
+                        {row.role === 'staff' ? 'Pharmacist / Staff' : row.role}
                       </span>
                     ) : (row[c] || '-')}
                   </td>
@@ -116,6 +122,19 @@ const Records = ({ type }) => {
                     <Button size="sm" variant="outline" disabled={saving} onClick={() => handleLoginAsUser(row)} className="mr-1">
                       <LogIn size={13} className="mr-1" /> Login as
                     </Button>
+                  )}
+                  {type === 'staff' && shifts.length > 0 && (
+                    <select
+                      value={row.assignedShiftId || ''}
+                      onChange={(e) => send(() => api.put(`${url}/${row._id}`, { assignedShiftId: e.target.value }))}
+                      className="mr-2 h-8 rounded-md border border-gray-200 bg-white px-2 text-xs text-gray-700"
+                      title="Assigned shift"
+                    >
+                      <option value="">Flexible</option>
+                      {shifts.map((sh) => (
+                        <option key={sh.id} value={sh.id}>{sh.name} ({sh.start}–{sh.end})</option>
+                      ))}
+                    </select>
                   )}
                   {type === 'staff' && (
                     <Button
@@ -147,20 +166,32 @@ const Records = ({ type }) => {
           <form className="space-y-4" onSubmit={submit}>
             {shown.map(({ key, label, ...rest }) => <Input key={key} label={label} {...rest} value={form.values[key] || ''} onChange={(e) => set(key, e.target.value)} />)}
             {type === 'staff' && form.mode === 'add' && (
-              <label className="block text-sm font-medium">Role
-                <select className="mt-1 h-10 w-full rounded-md border border-medstore-border bg-white px-3 text-sm" value={form.values.role || 'staff'} onChange={(e) => set('role', e.target.value)}>
-                  <option value="staff">Staff / Cashier (POS, sales, customers)</option>
-                  <option value="manager">Manager (Inventory, purchases, reports, services)</option>
-                </select>
-              </label>
+              <>
+                <label className="block text-sm font-medium">Role
+                  <select className="mt-1 h-10 w-full rounded-md border border-medstore-border bg-white px-3 text-sm" value={form.values.role || 'staff'} onChange={(e) => set('role', e.target.value)}>
+                    <option value="staff">Pharmacist / Cashier (POS, sales, medicines, udharo)</option>
+                    <option value="manager">Manager / In-Charge (Inventory, purchases, reports, services)</option>
+                  </select>
+                </label>
+                {shifts.length > 0 && (
+                  <label className="block text-sm font-medium">Shift (optional)
+                    <select className="mt-1 h-10 w-full rounded-md border border-medstore-border bg-white px-3 text-sm" value={form.values.assignedShiftId || ''} onChange={(e) => set('assignedShiftId', e.target.value)}>
+                      <option value="">Flexible / Open Hours</option>
+                      {shifts.map((sh) => (
+                        <option key={sh.id} value={sh.id}>{sh.name} ({sh.start}–{sh.end}{sh.overnight ? ' +1d' : ''})</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </>
             )}
             {type === 'users' && form.mode === 'add' && (
               <>
                 <label className="block text-sm font-medium">Role
                   <select className="mt-1 h-10 w-full rounded-md border border-medstore-border bg-white px-3 text-sm" value={form.values.role} onChange={(e) => set('role', e.target.value)}>
-                    <option value="staff">Staff / Cashier</option>
+                    <option value="admin">Pharmacy Admin / Owner</option>
                     <option value="manager">Manager</option>
-                    <option value="admin">Pharmacy Admin (Owner)</option>
+                    <option value="staff">Pharmacist / Cashier</option>
                   </select>
                 </label>
                 <label className="block text-sm font-medium">Pharmacy

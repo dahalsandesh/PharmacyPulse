@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { MessageCircle, Plus, Search, Wallet } from 'lucide-react';
+import { Download, MessageCircle, Plus, Search, Wallet } from 'lucide-react';
+import { downloadCsvExport } from '@/utils/exportCsv';
 import { toast } from 'react-hot-toast';
 import api from '@/services/api';
 import { formatNPR, formatDateTime } from '@/utils/formatters';
@@ -80,9 +81,14 @@ export default function Customers() {
             Total receivable: <strong className="text-amber-700">{formatNPR(totalReceivable)}</strong>
           </p>
         </div>
-        <Button onClick={() => setShowAdd(true)}>
-          <Plus size={16} className="mr-1.5" /> Add Customer
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => downloadCsvExport('customers')}>
+            <Download size={14} className="mr-1.5" /> CSV
+          </Button>
+          <Button onClick={() => setShowAdd(true)}>
+            <Plus size={16} className="mr-1.5" /> Add Customer
+          </Button>
+        </div>
       </div>
 
       <div className="relative max-w-sm">

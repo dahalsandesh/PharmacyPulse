@@ -26,6 +26,8 @@ import Customers from '@/pages/Customers';
 import Services from '@/pages/Services';
 import AuditLogs from '@/pages/AuditLogs';
 import Attendance from '@/pages/Attendance';
+import ShiftClose from '@/pages/ShiftClose';
+import Prescriptions from '@/pages/Prescriptions';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -58,6 +60,8 @@ function App() {
             <Route path="services" element={<Services />} />
             <Route path="audit-logs" element={<AuditLogs />} />
             <Route path="attendance" element={<Attendance />} />
+            <Route path="shift-close" element={<ShiftClose />} />
+            <Route path="prescriptions" element={<Prescriptions />} />
             <Route path="branding" element={<Branding />} />
             <Route path="profile" element={<Profile />} />
 

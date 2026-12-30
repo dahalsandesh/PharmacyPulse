@@ -170,6 +170,7 @@ function getPharmacyFeatures(pharmacy) {
     enableRolePreview: f.enableRolePreview !== undefined ? Boolean(f.enableRolePreview) : true,
     enableWhiteLabel: Boolean(f.enableWhiteLabel),
     enableAttendance: Boolean(f.enableAttendance),
+    enableDdaRegister: Boolean(f.enableDdaRegister),
   };
   const uiPreferences = {
     showServices: ui.showServices !== undefined ? Boolean(ui.showServices) : true,
@@ -190,6 +191,7 @@ function getPharmacyFeatures(pharmacy) {
       rolePreview: features.enableRolePreview,
       whiteLabel: features.enableWhiteLabel,
       attendance: features.enableAttendance,
+      ddaRegister: features.enableDdaRegister,
     },
   };
 }

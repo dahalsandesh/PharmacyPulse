@@ -180,6 +180,7 @@ router.put('/pharmacies/:id', async (req, res, next) => {
         'enableRolePreview',
         'enableWhiteLabel',
         'enableAttendance',
+        'enableDdaRegister',
       ];
       pharmacy.features = pharmacy.features || {};
       for (const k of allowedKeys) {

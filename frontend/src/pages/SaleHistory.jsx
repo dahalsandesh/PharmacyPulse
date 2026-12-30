@@ -2,7 +2,8 @@ import { TableView } from '@/components/ui/TableView';
 import { t } from '@/utils/i18n';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Receipt, Search, FileText } from 'lucide-react';
+import { Download, Receipt, Search, FileText } from 'lucide-react';
+import { downloadCsvExport } from '@/utils/exportCsv';
 import dayjs from 'dayjs';
 import api from '@/services/api';
 import { formatNPR, formatDateTime } from '@/utils/formatters';
@@ -36,7 +37,10 @@ const SaleHistory = () => {
           {t('Sales History')}
         </h1>
         
-        <div className="flex items-center space-x-3 w-full sm:w-auto">
+        <div className="flex items-center space-x-2 w-full sm:w-auto">
+          <Button variant="outline" size="sm" className="h-9 shrink-0" onClick={() => downloadCsvExport('sales')}>
+            <Download size={14} className="mr-1.5" /> CSV
+          </Button>
           <div className="relative flex-1 sm:w-64">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
             <input 

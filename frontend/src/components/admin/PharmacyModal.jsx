@@ -17,6 +17,7 @@ const FEATURE_LIST = [
   ['enableRolePreview', 'Admin ↔ Cashier View Switcher', true],
   ['enableWhiteLabel', 'White-Label Branding (custom app logo & colors)', false],
   ['enableAttendance', 'GPS Staff Attendance (geofence clock-in/out & schedules)', false],
+  ['enableDdaRegister', 'DDA Prescription / Narcotic Register', false],
 ];
 
 const PharmacyModal = ({ isOpen, onClose, pharmacy }) => {

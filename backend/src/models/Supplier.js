@@ -7,6 +7,8 @@ const supplierSchema = new Schema({
   contactPerson: { type: String },
   phone: { type: String },
   address: { type: String },
+  pan: { type: String, default: '', trim: true, maxlength: 30 },
+  payableBalance: { type: Number, default: 0 },
   isActive: { type: Boolean, default: true },
 }, { timestamps: true });
 

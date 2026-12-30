@@ -3,9 +3,11 @@ const router = express.Router();
 const Batch = require('../models/Batch');
 const Medicine = require('../models/Medicine');
 const Supplier = require('../models/Supplier');
+const SupplierLedger = require('../models/SupplierLedger');
 const { authenticate, checkSubscription } = require('../middleware/auth');
 const { checkAndCreateAlerts } = require('../services/notification.service');
 const { parseExpiryDate } = require('../utils/dates');
+const { toPaisa, fromPaisa } = require('../utils/money');
 
 router.use(authenticate, checkSubscription);
 
@@ -36,18 +38,39 @@ router.get('/history', async (req, res, next) => {
   }
 });
 
-// POST /api/stock — Add new batch
+// POST /api/stock — Add new batch (supports Nepal 10+1 bonus qty, trade discount, MRP check & supplier credit ledger)
 router.post('/', async (req, res, next) => {
   try {
     const pharmacyId = req.user.pharmacyId;
-    const { medicineId, supplierId, batchNumber, expiryDate, purchaseDate,
-      purchasePrice, sellingPrice, initialQuantity, quantity, notes } = req.body;
+    const {
+      medicineId,
+      supplierId,
+      batchNumber,
+      expiryDate,
+      purchaseDate,
+      purchasePrice,
+      sellingPrice,
+      mrp,
+      bonusQuantity = 0,
+      tradeDiscountPct = 0,
+      purchasePaymentType = 'cash',
+      supplierInvoiceNo = '',
+      initialQuantity,
+      quantity,
+      notes,
+    } = req.body;
 
-    const finalQuantity = initialQuantity || quantity;
-
-    if (finalQuantity === undefined || finalQuantity === null) {
-      return res.status(400).json({ success: false, message: 'Quantity is required' });
+    const paidQty = Number(initialQuantity ?? quantity);
+    const bonusQty = Math.max(0, Number(bonusQuantity) || 0);
+    if (!Number.isFinite(paidQty) || paidQty <= 0) {
+      return res.status(400).json({ success: false, message: 'Valid positive quantity is required' });
     }
+
+    const totalStockQty = paidQty + bonusQty;
+    const rawUnitCost = Math.max(0, Number(purchasePrice) || 0);
+    const discPct = Math.min(100, Math.max(0, Number(tradeDiscountPct) || 0));
+    const invoiceTotalPaisa = Math.round(toPaisa(rawUnitCost) * paidQty * (1 - discPct / 100));
+    const effectiveUnitCost = fromPaisa(Math.round(invoiceTotalPaisa / totalStockQty));
 
     // Verify medicine belongs to pharmacy
     const medicine = await Medicine.findOne({ _id: medicineId, pharmacyId });
@@ -55,26 +78,71 @@ router.post('/', async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Medicine not found' });
     }
 
+    const numericMrp = mrp !== undefined && mrp !== null && mrp !== '' ? Number(mrp) : null;
+    const finalSelling = sellingPrice !== undefined && sellingPrice !== null && sellingPrice !== ''
+      ? Number(sellingPrice)
+      : medicine.sellingPrice;
+
+    if (numericMrp !== null && Number.isFinite(numericMrp) && finalSelling > numericMrp) {
+      return res.status(400).json({
+        success: false,
+        message: `Selling price (NPR ${finalSelling}) cannot exceed printed MRP (NPR ${numericMrp}).`,
+      });
+    }
+
     const parsedExpiry = parseExpiryDate(expiryDate);
+    const payType = purchasePaymentType === 'credit' ? 'credit' : 'cash';
 
     const batch = await Batch.create({
       pharmacyId,
       medicineId,
-      supplierId,
+      supplierId: supplierId || undefined,
       batchNumber: batchNumber ? String(batchNumber).toUpperCase() : '',
       expiryDate: parsedExpiry,
       purchaseDate: purchaseDate || new Date(),
-      purchasePrice,
-      sellingPrice: sellingPrice || medicine.sellingPrice,
-      initialQuantity: finalQuantity,
-      quantity: finalQuantity,
+      purchasePrice: effectiveUnitCost,
+      sellingPrice: finalSelling,
+      mrp: numericMrp,
+      bonusQuantity: bonusQty,
+      tradeDiscountPct: discPct,
+      purchasePaymentType: payType,
+      supplierInvoiceNo: String(supplierInvoiceNo || '').trim().slice(0, 60),
+      initialQuantity: totalStockQty,
+      quantity: totalStockQty,
       notes,
     });
+
+    // Credit purchase increases supplier payable ledger automatically
+    if (payType === 'credit' && supplierId && invoiceTotalPaisa > 0) {
+      const invoiceTotal = fromPaisa(invoiceTotalPaisa);
+      const updatedSupplier = await Supplier.findOneAndUpdate(
+        { _id: supplierId, pharmacyId },
+        { $inc: { payableBalance: invoiceTotal } },
+        { returnDocument: 'after' },
+      );
+      if (updatedSupplier) {
+        await SupplierLedger.create({
+          pharmacyId,
+          supplierId,
+          batchId: batch._id,
+          entryType: 'purchase_credit',
+          amount: invoiceTotal,
+          balanceAfter: updatedSupplier.payableBalance,
+          reference: batch.supplierInvoiceNo || batch.batchNumber,
+          notes: `${medicine.name} (${paidQty}${bonusQty > 0 ? `+${bonusQty} free` : ''})`,
+          createdBy: req.user._id,
+        });
+      }
+    }
 
     // Check for alerts immediately
     await checkAndCreateAlerts(pharmacyId, medicineId);
 
-    res.status(201).json({ success: true, data: batch });
+    res.status(201).json({
+      success: true,
+      data: batch,
+      meta: { paidQty, bonusQty, totalStockQty, effectiveUnitCost, invoiceTotal: fromPaisa(invoiceTotalPaisa) },
+    });
   } catch (err) {
     next(err);
   }

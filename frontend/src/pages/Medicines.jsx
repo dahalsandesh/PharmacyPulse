@@ -3,7 +3,8 @@ import { t } from '@/utils/i18n';
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, Filter, Edit2, Trash2, PackagePlus, MoreVertical, Save, AlertCircle, Settings, Image as ImageIcon, Building2, ChevronDown } from 'lucide-react';
+import { Plus, Search, Filter, Edit2, Trash2, PackagePlus, MoreVertical, Save, AlertCircle, Settings, Image as ImageIcon, Building2, ChevronDown, Download } from 'lucide-react';
+import { downloadCsvExport } from '@/utils/exportCsv';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import dayjs from 'dayjs';
@@ -87,7 +88,11 @@ const Medicines = () => {
     <div className="space-y-6 pb-12">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <h1 className="text-2xl font-bold text-medstore-text-main">{t('Medicines')}</h1>
-        <div className="flex space-x-3">
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => downloadCsvExport('medicines')}>
+            <Download size={16} className="mr-1.5" />
+            CSV
+          </Button>
           <Button variant="secondary" onClick={() => setActiveModal('catalog')}>
             <Settings size={18} className="mr-2" />
             Manage Catalog

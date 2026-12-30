@@ -13,6 +13,11 @@ const medicineSchema = new Schema({
   unit: { type: String, default: 'tablet', trim: true },
   packSize: { type: Number, default: 1, min: 1 },
   sellingPrice: { type: Number, default: 0, min: 0 },
+  schedule: {
+    type: String,
+    enum: ['none', 'rx', 'antibiotic', 'narcotic', 'psychotropic'],
+    default: 'none',
+  },
   taxExempt: { type: Boolean, default: undefined },
   lowStockThreshold: { type: Number, required: true, default: 10 },
   highStockThreshold: { type: Number, default: 500 },

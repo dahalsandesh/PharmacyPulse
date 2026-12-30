@@ -35,6 +35,7 @@ export const DEFAULT_FEATURES = {
   enableBarcodeScanner: true,
   enableRolePreview: true,
   enableAttendance: false,
+  enableDdaRegister: false,
 };
 
 export const DEFAULT_UI_PREFERENCES = {
@@ -71,6 +72,7 @@ export const DEFAULTS = {
     rolePreview: true,
     whiteLabel: false,
     attendance: false,
+    ddaRegister: false,
   },
 };
 
@@ -108,6 +110,7 @@ export function useBranding() {
     rolePreview: features.enableRolePreview,
     whiteLabel,
     attendance: Boolean(features.enableAttendance),
+    ddaRegister: Boolean(features.enableDdaRegister),
   };
   // Business profile (bills/receipts/WhatsApp) is always tenant-editable;
   // platform app logo/name/colors stay locked unless SuperAdmin enables White-Label.

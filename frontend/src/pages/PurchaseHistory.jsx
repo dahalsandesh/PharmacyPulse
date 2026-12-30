@@ -13,20 +13,34 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
 
-const AddPurchaseForm = ({ onSuccess, medicines }) => {
+const AddPurchaseForm = ({ onSuccess, medicines, suppliers = [] }) => {
   const queryClient = useQueryClient();
   const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm({
     defaultValues: {
       medicineId: '',
+      supplierId: '',
+      supplierInvoiceNo: '',
       batchNumber: '',
       expiryDate: '',
-      quantity: 1,
+      quantity: 10,
+      bonusQuantity: 0,
       purchasePrice: 0,
+      tradeDiscountPct: 0,
+      mrp: '',
+      purchasePaymentType: 'cash',
     }
   });
 
   const selectedMedId = watch('medicineId');
   const selectedMed = medicines.find(m => m._id === selectedMedId);
+  const wQty = Number(watch('quantity')) || 0;
+  const wBonus = Number(watch('bonusQuantity')) || 0;
+  const wCost = Number(watch('purchasePrice')) || 0;
+  const wDisc = Number(watch('tradeDiscountPct')) || 0;
+  const wPayType = watch('purchasePaymentType');
+  const totalStock = wQty + wBonus;
+  const invoiceTotal = wQty * wCost * (1 - wDisc / 100);
+  const effCost = totalStock > 0 ? invoiceTotal / totalStock : 0;
 
   const generateBatch = () => {
     if (!selectedMed) return toast.error('Please select a medicine first');
@@ -41,6 +55,7 @@ const AddPurchaseForm = ({ onSuccess, medicines }) => {
       toast.success('Purchase added successfully');
       queryClient.invalidateQueries({ queryKey: ['purchaseHistory'] });
       queryClient.invalidateQueries({ queryKey: ['dashboardData'] });
+      queryClient.invalidateQueries({ queryKey: ['suppliers'] });
       onSuccess();
     },
     onError: (err) => toast.error(err.message || 'Failed to add purchase')
@@ -50,20 +65,25 @@ const AddPurchaseForm = ({ onSuccess, medicines }) => {
     const [year, month] = data.expiryDate.split('-');
     mutation.mutate({
       ...data,
+      supplierId: data.supplierId || undefined,
       batchNumber: data.batchNumber.toUpperCase(),
       expiryDate: `${month}/${year}`,
-      quantity: parseInt(data.quantity),
-      purchasePrice: parseFloat(data.purchasePrice),
+      quantity: parseFloat(data.quantity) || 0,
+      bonusQuantity: parseFloat(data.bonusQuantity) || 0,
+      purchasePrice: parseFloat(data.purchasePrice) || 0,
+      tradeDiscountPct: parseFloat(data.tradeDiscountPct) || 0,
+      mrp: data.mrp !== '' ? parseFloat(data.mrp) : undefined,
+      purchasePaymentType: data.purchasePaymentType || 'cash',
     });
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 p-1">
-      <div className="space-y-1.5">
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5 p-1">
+      <div className="space-y-1">
         <label className="text-xs font-bold text-gray-500 uppercase">Select Medicine</label>
-        <select 
+        <select
           {...register('medicineId', { required: 'Medicine is required' })}
-          className="w-full bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-medstore-teal"
+          className="h-10 w-full bg-gray-50 border border-gray-300 rounded-lg px-3 text-sm outline-none focus:ring-2 focus:ring-medstore-teal"
         >
           <option value="">-- Select Medicine --</option>
           {medicines.map(med => (
@@ -73,25 +93,64 @@ const AddPurchaseForm = ({ onSuccess, medicines }) => {
         {errors.medicineId && <p className="text-[10px] text-red-500">{errors.medicineId.message}</p>}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="space-y-1.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <label className="text-xs font-bold text-gray-500 uppercase">Supplier / Stockist</label>
+          <select
+            {...register('supplierId')}
+            className="h-10 w-full bg-gray-50 border border-gray-300 rounded-lg px-3 text-sm outline-none focus:ring-2 focus:ring-medstore-teal"
+          >
+            <option value="">-- Optional --</option>
+            {suppliers.map(s => <option key={s._id} value={s._id}>{s.name}</option>)}
+          </select>
+        </div>
+        <div className="space-y-1">
+          <label className="text-xs font-bold text-gray-500 uppercase">Payment Mode</label>
+          <select
+            {...register('purchasePaymentType')}
+            className="h-10 w-full bg-gray-50 border border-gray-300 rounded-lg px-3 text-sm outline-none focus:ring-2 focus:ring-medstore-teal"
+          >
+            <option value="cash">Cash / Paid</option>
+            <option value="credit">Credit (Add to Supplier Payable)</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="space-y-1">
           <div className="flex items-center justify-between">
             <label className="text-xs font-bold text-gray-500 uppercase">Batch Number</label>
             <button type="button" onClick={generateBatch} className="text-[10px] text-medstore-teal hover:underline font-bold">Auto-Generate</button>
           </div>
           <Input {...register('batchNumber', { required: true })} placeholder="e.g. B12345" />
         </div>
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium text-gray-700">Expiry Month</label>
-          <input type="month" {...register('expiryDate', { required: true })} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-4 py-2 outline-none focus:ring-2 focus:ring-medstore-teal" />
+        <div className="space-y-1">
+          <label className="text-xs font-bold text-gray-500 uppercase">Expiry Month</label>
+          <input type="month" {...register('expiryDate', { required: true })} className="h-10 w-full bg-gray-50 border border-gray-300 rounded-lg px-3 outline-none focus:ring-2 focus:ring-medstore-teal" />
         </div>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Input label="Intake Quantity (Packs/Units)" type="number" {...register('quantity', { required: true, min: 1 })} />
-        <Input label="Unit Cost (NPR)" type="number" step="0.01" {...register('purchasePrice', { required: true, min: 0 })} />
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <Input label="Paid Qty" type="number" min="1" {...register('quantity', { required: true, min: 1 })} />
+        <Input label="Free / Bonus" type="number" min="0" {...register('bonusQuantity')} placeholder="0" />
+        <Input label="Unit Rate" type="number" step="0.01" {...register('purchasePrice', { required: true, min: 0 })} />
+        <Input label="Disc %" type="number" step="0.1" min="0" max="100" {...register('tradeDiscountPct')} placeholder="0" />
       </div>
 
-      <div className="flex justify-end pt-4 space-x-3 border-t border-gray-100 mt-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Input label="Printed MRP (optional cap)" type="number" step="0.01" min="0" {...register('mrp')} placeholder="Max retail price" />
+        <Input label="Distributor Bill No" {...register('supplierInvoiceNo')} placeholder="Optional" />
+      </div>
+
+      {totalStock > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-100 bg-teal-50/70 px-3 py-2 text-xs text-teal-900">
+          <span>Stock In: <strong>{totalStock}</strong>{wBonus > 0 ? ` (${wQty}+${wBonus} free)` : ''}</span>
+          <span>Eff. Cost: <strong>{formatNPR(effCost)}</strong></span>
+          <span>Bill Total: <strong>{formatNPR(invoiceTotal)}</strong>{wPayType === 'credit' ? ' (Due)' : ''}</span>
+        </div>
+      )}
+
+      <div className="flex justify-end pt-3 space-x-3 border-t border-gray-100">
         <Button type="button" variant="outline" onClick={onSuccess}>{t('Cancel')}</Button>
         <Button type="submit" isLoading={mutation.isPending}>
           <CheckCircle size={16} className="mr-2" /> Save Purchase
@@ -173,6 +232,11 @@ const PurchaseHistory = () => {
     queryFn: () => api.get('/medicines?limit=1000'),
   });
 
+  const { data: suppliersData } = useQuery({
+    queryKey: ['suppliers'],
+    queryFn: () => api.get('/suppliers'),
+  });
+
   const deleteBatchMutation = useMutation({
     mutationFn: (id) => api.delete(`/stock/batch/${id}`),
     onSuccess: () => {
@@ -185,6 +249,7 @@ const PurchaseHistory = () => {
 
   const batches = purchaseData?.data || [];
   const medicinesList = medicinesData?.data || [];
+  const suppliersList = suppliersData?.data || [];
 
   const q = searchTerm.toLowerCase();
   const filteredBatches = batches.filter((b) =>
@@ -306,7 +371,7 @@ const PurchaseHistory = () => {
         title="Record New Purchase Intake"
         maxWidth="max-w-xl"
       >
-        <AddPurchaseForm onSuccess={() => setIsAddModalOpen(false)} medicines={medicinesList} />
+        <AddPurchaseForm onSuccess={() => setIsAddModalOpen(false)} medicines={medicinesList} suppliers={suppliersList} />
       </Modal>
 
       <Modal 

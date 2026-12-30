@@ -20,6 +20,8 @@ import {
   Palette,
   ShieldCheck,
   MapPin,
+  Calculator,
+  FileCheck2,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -62,9 +64,11 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
     { name: 'New Sale', path: '/sales', icon: PlusCircle, end: true },
     { name: 'Sales History', path: '/sales/history', icon: Receipt },
     { name: 'Sales Return', path: '/sales/return', icon: RotateCcw },
+    { name: 'Shift Close', path: '/shift-close', icon: Calculator },
     { name: 'Medicines', path: '/medicines', icon: Pill },
     ...(ef.udharo !== false ? [{ name: 'Customers (Udharo)', path: '/customers', icon: Users }] : []),
     ...(ef.attendance ? [{ name: 'Attendance', path: '/attendance', icon: MapPin }] : []),
+    ...(ef.ddaRegister ? [{ name: 'DDA Register', path: '/prescriptions', icon: FileCheck2 }] : []),
     ...(showManagerMenus ? [
       { name: 'Suppliers', path: '/suppliers', icon: Store },
       { name: 'Purchases', path: '/purchases', icon: PackageSearch },

@@ -26,24 +26,74 @@ function fmtMinutes(min = 0) {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-function getBrowserLocation() {
+function getBrowserLocation({ targetAccuracy = 30, maxWaitMs = 12000 } = {}) {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
       reject(new Error('Geolocation is not supported by this browser.'));
       return;
     }
-    navigator.geolocation.getCurrentPosition(
-      (pos) =>
-        resolve({
+
+    let settled = false;
+    let best = null;
+    let watchId = null;
+    let timerId = null;
+
+    const cleanup = () => {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+    };
+
+    const finish = (loc) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(loc);
+    };
+
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(err);
+    };
+
+    // Wait up to maxWaitMs for GPS/Wi-Fi to refine; keep the most accurate reading seen.
+    timerId = setTimeout(() => {
+      if (best) finish(best);
+      else fail(new Error('Could not get GPS fix. Move closer to a window or try again.'));
+    }, maxWaitMs);
+
+    watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const candidate = {
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
           accuracyMeters: Math.round(pos.coords.accuracy || 0),
-        }),
-      (err) => {
-        if (err.code === 1) reject(new Error('Precise location permission denied. Please allow location access.'));
-        else reject(new Error('Could not get GPS fix. Move closer to a window or try again.'));
+        };
+        if (!best || (candidate.accuracyMeters > 0 && (best.accuracyMeters === 0 || candidate.accuracyMeters < best.accuracyMeters))) {
+          best = candidate;
+        }
+        // Resolve early once we get a crisp fix meeting the target accuracy.
+        if (best.accuracyMeters > 0 && best.accuracyMeters <= targetAccuracy) {
+          finish(best);
+        }
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+      (err) => {
+        if (err.code === 1) {
+          fail(new Error('Precise location permission denied. Please allow location access.'));
+        } else if (best) {
+          finish(best);
+        } else {
+          fail(new Error('Could not get GPS fix. Move closer to a window or try again.'));
+        }
+      },
+      { enableHighAccuracy: true, timeout: maxWaitMs, maximumAge: 0 },
     );
   });
 }
@@ -95,7 +145,8 @@ export default function Attendance() {
   const handlePunch = async (type) => {
     try {
       setPunching(true);
-      const loc = await getBrowserLocation();
+      const maxAcc = Number(config?.maxAccuracyMeters) || 120;
+      const loc = await getBrowserLocation({ targetAccuracy: Math.min(40, maxAcc), maxWaitMs: 12000 });
       await api.post(`/attendance/${type}`, { ...loc, isMock: false });
       toast.success(type === 'clock-in' ? 'Clocked in successfully' : 'Clocked out successfully');
       queryClient.invalidateQueries({ queryKey: ['attendanceConfig'] });
@@ -333,18 +384,33 @@ function AttendanceSettingsForm({ initial, onSaved }) {
   const [holidayDate, setHolidayDate] = useState('');
   const [holidayName, setHolidayName] = useState('');
   const [saving, setSaving] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [capturedAccuracy, setCapturedAccuracy] = useState(null);
 
   useEffect(() => {
     setForm(initial);
   }, [initial]);
 
+  const maxAccuracy = Number(form.maxAccuracyMeters) || 120;
+  const accuracyTooLow = capturedAccuracy !== null && capturedAccuracy > maxAccuracy;
+
   const useCurrentLocation = async () => {
     try {
-      const loc = await getBrowserLocation();
+      setLocating(true);
+      const loc = await getBrowserLocation({ targetAccuracy: Math.min(30, maxAccuracy), maxWaitMs: 12000 });
       setForm((f) => ({ ...f, latitude: Number(loc.lat.toFixed(6)), longitude: Number(loc.lng.toFixed(6)) }));
-      toast.success(`Location set (±${loc.accuracyMeters}m accuracy)`);
+      setCapturedAccuracy(loc.accuracyMeters);
+      if (loc.accuracyMeters > maxAccuracy) {
+        toast.error(
+          `Coarse location captured (±${loc.accuracyMeters}m), above max allowed (${maxAccuracy}m). Clock-ins on this device will fail unless you capture on a phone with GPS or raise Max GPS Accuracy.`,
+        );
+      } else {
+        toast.success(`Location set (±${loc.accuracyMeters}m accuracy)`);
+      }
     } catch (err) {
       toast.error(err.message);
+    } finally {
+      setLocating(false);
     }
   };
 
@@ -386,18 +452,43 @@ function AttendanceSettingsForm({ initial, onSaved }) {
     <form onSubmit={handleSave} className="max-w-2xl space-y-5 rounded-2xl border border-medstore-border bg-white p-6 card-shadow">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-base font-bold text-gray-900">Office Geofence &amp; Shift Rules</h2>
-        <Button type="button" variant="outline" size="sm" onClick={useCurrentLocation}>
-          <Navigation size={14} className="mr-1.5" /> Use My Location
+        <Button type="button" variant="outline" size="sm" isLoading={locating} onClick={useCurrentLocation}>
+          <Navigation size={14} className="mr-1.5" /> {locating ? 'Refining GPS...' : 'Use My Location'}
         </Button>
       </div>
 
       <Input label="Branch / Office Name" value={form.officeName || ''} onChange={(e) => setForm((f) => ({ ...f, officeName: e.target.value }))} />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Input label="Latitude" type="number" step="any" value={form.latitude ?? ''} onChange={(e) => setForm((f) => ({ ...f, latitude: e.target.value }))} />
         <Input label="Longitude" type="number" step="any" value={form.longitude ?? ''} onChange={(e) => setForm((f) => ({ ...f, longitude: e.target.value }))} />
         <Input label="Allowed Radius (m)" type="number" min="20" max="500" value={form.radiusMeters ?? 50} onChange={(e) => setForm((f) => ({ ...f, radiusMeters: e.target.value }))} />
+        <Input label="Max GPS Accuracy (m)" type="number" min="30" max="500" value={form.maxAccuracyMeters ?? 120} onChange={(e) => setForm((f) => ({ ...f, maxAccuracyMeters: e.target.value }))} />
       </div>
+
+      {capturedAccuracy !== null && (
+        <div
+          className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+            accuracyTooLow
+              ? 'border-amber-200 bg-amber-50 text-amber-900'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+          }`}
+        >
+          <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+          <span>
+            {accuracyTooLow ? (
+              <>
+                Last fix was <strong>±{capturedAccuracy}m</strong>, which exceeds Max GPS Accuracy (<strong>{maxAccuracy}m</strong>).
+                Laptops/desktops and indoor devices often report 150–1000m using Wi-Fi geolocation — set the pin from a phone with GPS outdoors/near the entrance, or raise Max GPS Accuracy (up to 500m).
+              </>
+            ) : (
+              <>
+                Last fix accuracy: <strong>±{capturedAccuracy}m</strong> (within the <strong>{maxAccuracy}m</strong> limit).
+              </>
+            )}
+          </span>
+        </div>
+      )}
 
       <div className="space-y-2">
         <div className="text-xs font-semibold uppercase tracking-wider text-gray-500">Shift Mode</div>

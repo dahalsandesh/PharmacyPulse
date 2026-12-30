@@ -3,7 +3,8 @@ import { Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { BarChart as BarChartIcon, TrendingUp, TrendingDown, DollarSign } from 'lucide-react';
+import { BarChart as BarChartIcon, Download, TrendingUp, TrendingDown, DollarSign } from 'lucide-react';
+import { downloadCsvExport } from '@/utils/exportCsv';
 import {
   BarChart,
   Bar,
@@ -53,7 +54,15 @@ const Reports = () => {
           <BarChartIcon className="mr-2.5 text-teal-700" size={24} />
           Financial Reports
         </h1>
-        <div className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5 text-xs font-semibold shadow-sm">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => downloadCsvExport('sales')}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50"
+          >
+            <Download size={14} /> Export Sales CSV
+          </button>
+          <div className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5 text-xs font-semibold shadow-sm">
           {[7, 30, 90].map((d) => (
             <button
               key={d}
@@ -66,6 +75,7 @@ const Reports = () => {
               {d}d
             </button>
           ))}
+          </div>
         </div>
       </div>
 

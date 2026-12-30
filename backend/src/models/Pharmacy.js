@@ -70,6 +70,7 @@ const pharmacySchema = new Schema({
     // Off by default: only premium/white-label tenants may override platform logo/colors
     enableWhiteLabel: { type: Boolean, default: false },
     enableAttendance: { type: Boolean, default: false },
+    enableDdaRegister: { type: Boolean, default: false },
   },
   attendanceSettings: {
     officeName: { type: String, default: 'Main Branch', trim: true, maxlength: 80 },

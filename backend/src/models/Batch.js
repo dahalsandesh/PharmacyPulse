@@ -10,6 +10,11 @@ const batchSchema = new Schema({
   purchaseDate: { type: Date, default: Date.now },
   purchasePrice: { type: Number, required: true, min: 0 },
   sellingPrice: { type: Number, min: 0 },
+  mrp: { type: Number, min: 0, default: null },
+  bonusQuantity: { type: Number, default: 0, min: 0 },
+  tradeDiscountPct: { type: Number, default: 0, min: 0, max: 100 },
+  purchasePaymentType: { type: String, enum: ['cash', 'credit'], default: 'cash' },
+  supplierInvoiceNo: { type: String, default: '', trim: true, maxlength: 60 },
   initialQuantity: { type: Number, required: true, min: 0.001 },
   quantity: { type: Number, required: true, min: 0 },
   status: {

@@ -104,6 +104,7 @@ function createApp() {
   app.use('/api/catalog', require('./routes/catalog'));
   app.use('/api/returns', require('./routes/returns'));
   app.use('/api/notifications', require('./routes/notifications'));
+  app.use('/api/attendance', require('./routes/attendance'));
 
   // Serve built frontend when running single-server outside Vercel
   const distPath = path.join(__dirname, '../../frontend/dist');

@@ -16,6 +16,7 @@ const FEATURE_LIST = [
   ['enableBarcodeScanner', 'Camera & USB Barcode Scanner', true],
   ['enableRolePreview', 'Admin ↔ Cashier View Switcher', true],
   ['enableWhiteLabel', 'White-Label Branding (custom app logo & colors)', false],
+  ['enableAttendance', 'GPS Staff Attendance (geofence clock-in/out & schedules)', false],
 ];
 
 const PharmacyModal = ({ isOpen, onClose, pharmacy }) => {

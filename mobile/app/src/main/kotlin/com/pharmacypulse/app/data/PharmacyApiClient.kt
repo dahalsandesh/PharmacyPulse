@@ -152,6 +152,21 @@ class PharmacyApiClient(private val authStore: AuthStore) {
       json.decodeFromString<ApiEnvelope<AppVersionDto>>(it)
     }.data ?: AppVersionDto()
 
+  suspend fun getAttendanceConfig(): AttendanceConfigResponseDto =
+    execute("/attendance/config", "GET", null) {
+      json.decodeFromString<ApiEnvelope<AttendanceConfigResponseDto>>(it)
+    }.data ?: AttendanceConfigResponseDto()
+
+  suspend fun attendanceClockIn(req: AttendancePunchRequestDto): AttendanceRecordDto =
+    execute("/attendance/clock-in", "POST", json.encodeToString(req)) {
+      json.decodeFromString<ApiEnvelope<AttendanceRecordDto>>(it)
+    }.data ?: throw IllegalStateException("Clock-in failed")
+
+  suspend fun attendanceClockOut(req: AttendancePunchRequestDto): AttendanceRecordDto =
+    execute("/attendance/clock-out", "POST", json.encodeToString(req)) {
+      json.decodeFromString<ApiEnvelope<AttendanceRecordDto>>(it)
+    }.data ?: throw IllegalStateException("Clock-out failed")
+
   private suspend fun <T> execute(
     path: String,
     method: String,

@@ -1,0 +1,470 @@
+import React, { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, Clock, MapPin, Navigation, Plus, Save, Trash2 } from 'lucide-react';
+import { toast } from 'react-hot-toast';
+import dayjs from 'dayjs';
+import api from '@/services/api';
+import { useAuthStore } from '@/stores/authStore';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+
+const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+const STATUS_STYLE = {
+  present: 'bg-emerald-50 text-emerald-700',
+  late: 'bg-amber-50 text-amber-800',
+  half_day: 'bg-amber-50 text-amber-800',
+  absent: 'bg-red-50 text-red-700',
+  off_day: 'bg-gray-100 text-gray-700',
+  holiday: 'bg-blue-50 text-blue-700',
+};
+
+function fmtMinutes(min = 0) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+function getBrowserLocation() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error('Geolocation is not supported by this browser.'));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) =>
+        resolve({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracyMeters: Math.round(pos.coords.accuracy || 0),
+        }),
+      (err) => {
+        if (err.code === 1) reject(new Error('Precise location permission denied. Please allow location access.'));
+        else reject(new Error('Could not get GPS fix. Move closer to a window or try again.'));
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    );
+  });
+}
+
+export default function Attendance() {
+  const { user } = useAuthStore();
+  const viewAsRole = useSettingsStore((s) => s.viewAsRole);
+  const queryClient = useQueryClient();
+
+  const effectiveRole =
+    user?.role === 'admin'
+      ? (['admin', 'manager', 'staff'].includes(viewAsRole) ? viewAsRole : 'admin')
+      : user?.role === 'manager'
+        ? (viewAsRole === 'staff' ? 'staff' : 'manager')
+        : 'staff';
+
+  const canViewTeam = effectiveRole === 'admin' || effectiveRole === 'manager';
+  const canConfigure = effectiveRole === 'admin';
+
+  const [tab, setTab] = useState('clock');
+  const [month, setMonth] = useState(dayjs().format('YYYY-MM'));
+  const [punching, setPunching] = useState(false);
+
+  const { data: cfgRes, isLoading } = useQuery({
+    queryKey: ['attendanceConfig'],
+    queryFn: () => api.get('/attendance/config').then((r) => r.data),
+  });
+
+  const { data: myRes } = useQuery({
+    queryKey: ['attendanceMy', month],
+    queryFn: () => api.get(`/attendance/my?month=${month}`).then((r) => r.data),
+    enabled: Boolean(cfgRes?.config?.enabled),
+  });
+
+  const { data: teamRes } = useQuery({
+    queryKey: ['attendanceTeam', month],
+    queryFn: () => api.get(`/attendance/records?month=${month}`).then((r) => r.data || []),
+    enabled: Boolean(cfgRes?.config?.enabled && canViewTeam && tab === 'team'),
+  });
+
+  const config = cfgRes?.config;
+  const todayRecord = cfgRes?.todayRecord;
+  const dayInfo = cfgRes?.dayInfo || {};
+  const myRecords = myRes?.records || [];
+  const mySummary = myRes?.summary || { daysWorked: 0, lateDays: 0, totalMinutes: 0 };
+  const teamRecords = Array.isArray(teamRes) ? teamRes : [];
+
+  const handlePunch = async (type) => {
+    try {
+      setPunching(true);
+      const loc = await getBrowserLocation();
+      await api.post(`/attendance/${type}`, { ...loc, isMock: false });
+      toast.success(type === 'clock-in' ? 'Clocked in successfully' : 'Clocked out successfully');
+      queryClient.invalidateQueries({ queryKey: ['attendanceConfig'] });
+      queryClient.invalidateQueries({ queryKey: ['attendanceMy'] });
+      queryClient.invalidateQueries({ queryKey: ['attendanceTeam'] });
+    } catch (err) {
+      toast.error(err.message || 'Attendance failed');
+    } finally {
+      setPunching(false);
+    }
+  };
+
+  if (isLoading) {
+    return <div className="p-8 text-center text-sm text-gray-500">Loading attendance...</div>;
+  }
+
+  if (!config?.enabled) {
+    return (
+      <div className="max-w-xl rounded-2xl border border-gray-200 bg-white p-6 text-sm text-gray-700 card-shadow">
+        <div className="flex items-center gap-2 font-display text-base font-bold text-gray-900">
+          <MapPin size={18} className="text-teal-700" />
+          Attendance Not Enabled
+        </div>
+        <p className="mt-1.5 text-xs text-gray-500">
+          Ask SuperAdmin to enable the GPS Staff Attendance module for this pharmacy.
+        </p>
+      </div>
+    );
+  }
+
+  const tabs = [
+    ['clock', 'My Attendance'],
+    ...(canViewTeam ? [['team', 'Team Log']] : []),
+    ...(canConfigure ? [['settings', 'Schedule & GPS']] : []),
+  ];
+
+  return (
+    <div className="space-y-5 pb-10">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="flex items-center font-display text-2xl font-bold text-gray-900">
+          <MapPin className="mr-2.5 text-teal-700" size={24} />
+          Attendance
+        </h1>
+        <div className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5 text-xs font-semibold shadow-sm">
+          {tabs.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTab(id)}
+              className={`rounded-md px-3 py-1.5 transition ${
+                tab === id ? 'bg-teal-700 text-white' : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {tab === 'clock' && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-medstore-border bg-white p-5 card-shadow">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-display text-base font-bold text-gray-900">{config.officeName}</span>
+                {dayInfo.label && (
+                  <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                    {dayInfo.label}
+                  </span>
+                )}
+              </div>
+              <div className="text-xs text-gray-500">
+                Shift {config.shiftStart}–{config.shiftEnd} · Grace {config.graceMinutes}m · Radius {config.radiusMeters}m
+              </div>
+              {todayRecord?.clockIn && (
+                <div className="flex flex-wrap items-center gap-3 pt-1 text-xs font-medium text-gray-700">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                    In: {dayjs(todayRecord.clockIn.at).format('hh:mm A')} ({todayRecord.clockIn.distanceMeters}m)
+                  </span>
+                  {todayRecord.clockOut && (
+                    <span className="inline-flex items-center gap-1">
+                      <span className="h-2 w-2 rounded-full bg-blue-500" />
+                      Out: {dayjs(todayRecord.clockOut.at).format('hh:mm A')} · {fmtMinutes(todayRecord.workedMinutes)}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              {!todayRecord?.clockIn ? (
+                <Button isLoading={punching} onClick={() => handlePunch('clock-in')}>
+                  <Clock size={15} className="mr-1.5" /> Clock In
+                </Button>
+              ) : !todayRecord?.clockOut ? (
+                <Button variant="outline" isLoading={punching} onClick={() => handlePunch('clock-out')}>
+                  <Clock size={15} className="mr-1.5" /> Clock Out
+                </Button>
+              ) : (
+                <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+                  Done for today
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-medstore-border bg-white card-shadow">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-5 py-3">
+              <div className="flex items-center gap-3 text-xs text-gray-600">
+                <strong className="font-semibold text-gray-900">{mySummary.daysWorked}</strong> days
+                <span>·</span>
+                <strong className={mySummary.lateDays > 0 ? 'text-amber-700' : 'text-gray-900'}>{mySummary.lateDays}</strong> late
+                <span>·</span>
+                <strong className="text-gray-900">{fmtMinutes(mySummary.totalMinutes)}</strong>
+              </div>
+              <input
+                type="month"
+                value={month}
+                onChange={(e) => setMonth(e.target.value)}
+                className="h-8 rounded-md border border-gray-200 px-2 text-xs"
+              />
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-gray-100 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+                    <th className="px-5 py-2.5">Date</th>
+                    <th className="px-4 py-2.5">In</th>
+                    <th className="px-4 py-2.5">Out</th>
+                    <th className="px-4 py-2.5 text-right">Worked</th>
+                    <th className="px-5 py-2.5 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {myRecords.length === 0 ? (
+                    <tr><td colSpan={5} className="py-10 text-center text-xs text-gray-500">No attendance logged for {month}.</td></tr>
+                  ) : myRecords.map((r) => (
+                    <tr key={r._id} className={`border-b border-gray-50 ${r.flagged ? 'bg-red-50/40' : r.status === 'late' ? 'bg-amber-50/30' : ''}`}>
+                      <td className="px-5 py-2.5 font-mono text-xs font-medium">{r.dateKey}</td>
+                      <td className="px-4 py-2.5 text-xs">{r.clockIn ? dayjs(r.clockIn.at).format('hh:mm A') : '—'}</td>
+                      <td className="px-4 py-2.5 text-xs">{r.clockOut ? dayjs(r.clockOut.at).format('hh:mm A') : '—'}</td>
+                      <td className="px-4 py-2.5 text-right text-xs font-semibold tabular-nums">{r.workedMinutes ? fmtMinutes(r.workedMinutes) : '—'}</td>
+                      <td className="px-5 py-2.5 text-center">
+                        <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${STATUS_STYLE[r.status] || 'bg-gray-100 text-gray-700'}`}>
+                          {r.status.replace('_', ' ')}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'team' && canViewTeam && (
+        <div className="overflow-hidden rounded-2xl border border-medstore-border bg-white card-shadow">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-5 py-3">
+            <span className="text-xs font-semibold text-gray-700">Team Attendance Log</span>
+            <input
+              type="month"
+              value={month}
+              onChange={(e) => setMonth(e.target.value)}
+              className="h-8 rounded-md border border-gray-200 px-2 text-xs"
+            />
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-gray-100 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+                  <th className="px-5 py-2.5">Staff</th>
+                  <th className="px-4 py-2.5">Date</th>
+                  <th className="px-4 py-2.5">In / Dist</th>
+                  <th className="px-4 py-2.5">Out</th>
+                  <th className="px-4 py-2.5">Network / Flags</th>
+                  <th className="px-5 py-2.5 text-center">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {teamRecords.length === 0 ? (
+                  <tr><td colSpan={6} className="py-10 text-center text-xs text-gray-500">No team records for {month}.</td></tr>
+                ) : teamRecords.map((r) => (
+                  <tr key={r._id} className={`border-b border-gray-50 ${r.flagged ? 'bg-red-50/50' : r.status === 'late' ? 'bg-amber-50/40' : ''}`}>
+                    <td className="px-5 py-2.5">
+                      <div className="font-semibold text-gray-900">{r.userId?.name || '—'}</div>
+                      <div className="text-[11px] capitalize text-gray-500">{r.userId?.role}</div>
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-xs">{r.dateKey}</td>
+                    <td className="px-4 py-2.5 text-xs">
+                      {r.clockIn ? `${dayjs(r.clockIn.at).format('hh:mm A')} · ${r.clockIn.distanceMeters}m` : '—'}
+                    </td>
+                    <td className="px-4 py-2.5 text-xs">
+                      {r.clockOut ? `${dayjs(r.clockOut.at).format('hh:mm A')} (${fmtMinutes(r.workedMinutes)})` : '—'}
+                    </td>
+                    <td className="px-4 py-2.5 text-xs">
+                      <div className="font-mono text-[11px] text-gray-600">{r.clockIn?.ip || '—'}</div>
+                      {r.flagged && (
+                        <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-red-700">
+                          <AlertTriangle size={11} />
+                          {(r.clockIn?.suspiciousFlags || r.clockOut?.suspiciousFlags || ['Flagged']).join(', ')}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-5 py-2.5 text-center">
+                      <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${STATUS_STYLE[r.status] || 'bg-gray-100 text-gray-700'}`}>
+                        {r.status.replace('_', ' ')}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {tab === 'settings' && canConfigure && (
+        <AttendanceSettingsForm
+          initial={config}
+          onSaved={() => queryClient.invalidateQueries({ queryKey: ['attendanceConfig'] })}
+        />
+      )}
+    </div>
+  );
+}
+
+function AttendanceSettingsForm({ initial, onSaved }) {
+  const [form, setForm] = useState(initial);
+  const [holidayDate, setHolidayDate] = useState('');
+  const [holidayName, setHolidayName] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setForm(initial);
+  }, [initial]);
+
+  const useCurrentLocation = async () => {
+    try {
+      const loc = await getBrowserLocation();
+      setForm((f) => ({ ...f, latitude: Number(loc.lat.toFixed(6)), longitude: Number(loc.lng.toFixed(6)) }));
+      toast.success(`Location set (±${loc.accuracyMeters}m accuracy)`);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const toggleOffDay = (dayIdx) => {
+    setForm((f) => {
+      const cur = Array.isArray(f.weeklyOffDays) ? f.weeklyOffDays : [];
+      return {
+        ...f,
+        weeklyOffDays: cur.includes(dayIdx) ? cur.filter((d) => d !== dayIdx) : [...cur, dayIdx],
+      };
+    });
+  };
+
+  const addHoliday = () => {
+    if (!holidayDate || !holidayName.trim()) return;
+    setForm((f) => ({
+      ...f,
+      holidays: [...(f.holidays || []), { date: holidayDate, name: holidayName.trim() }],
+    }));
+    setHolidayDate('');
+    setHolidayName('');
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    try {
+      setSaving(true);
+      await api.put('/attendance/config', form);
+      toast.success('Attendance settings saved');
+      onSaved();
+    } catch (err) {
+      toast.error(err.message || 'Could not save attendance settings');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSave} className="max-w-2xl space-y-5 rounded-2xl border border-medstore-border bg-white p-6 card-shadow">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-display text-base font-bold text-gray-900">Office Geofence &amp; Shift Rules</h2>
+        <Button type="button" variant="outline" size="sm" onClick={useCurrentLocation}>
+          <Navigation size={14} className="mr-1.5" /> Use My Location
+        </Button>
+      </div>
+
+      <Input label="Branch / Office Name" value={form.officeName || ''} onChange={(e) => setForm((f) => ({ ...f, officeName: e.target.value }))} />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <Input label="Latitude" type="number" step="any" value={form.latitude ?? ''} onChange={(e) => setForm((f) => ({ ...f, latitude: e.target.value }))} />
+        <Input label="Longitude" type="number" step="any" value={form.longitude ?? ''} onChange={(e) => setForm((f) => ({ ...f, longitude: e.target.value }))} />
+        <Input label="Allowed Radius (m)" type="number" min="20" max="500" value={form.radiusMeters ?? 50} onChange={(e) => setForm((f) => ({ ...f, radiusMeters: e.target.value }))} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <Input label="Shift Start" type="time" value={form.shiftStart || '09:00'} onChange={(e) => setForm((f) => ({ ...f, shiftStart: e.target.value }))} />
+        <Input label="Shift End" type="time" value={form.shiftEnd || '19:00'} onChange={(e) => setForm((f) => ({ ...f, shiftEnd: e.target.value }))} />
+        <Input label="Grace Minutes" type="number" min="0" max="120" value={form.graceMinutes ?? 15} onChange={(e) => setForm((f) => ({ ...f, graceMinutes: e.target.value }))} />
+      </div>
+
+      <div className="space-y-2">
+        <div className="text-xs font-semibold uppercase tracking-wider text-gray-500">Weekly Off Days</div>
+        <div className="flex flex-wrap gap-1.5">
+          {DAY_LABELS.map((lbl, idx) => {
+            const active = (form.weeklyOffDays || []).includes(idx);
+            return (
+              <button
+                key={lbl}
+                type="button"
+                onClick={() => toggleOffDay(idx)}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                  active ? 'border-teal-700 bg-teal-700 text-white' : 'border-gray-200 bg-white text-gray-600'
+                }`}
+              >
+                {lbl}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <div className="text-xs font-semibold uppercase tracking-wider text-gray-500">Holidays</div>
+        <div className="flex flex-wrap gap-2">
+          <input type="date" value={holidayDate} onChange={(e) => setHolidayDate(e.target.value)} className="h-9 rounded-lg border border-gray-300 px-2.5 text-xs" />
+          <input type="text" placeholder="Holiday name (e.g. Dashain)" value={holidayName} onChange={(e) => setHolidayName(e.target.value)} className="h-9 flex-1 min-w-[160px] rounded-lg border border-gray-300 px-2.5 text-xs" />
+          <Button type="button" variant="outline" size="sm" onClick={addHoliday}>
+            <Plus size={14} className="mr-1" /> Add
+          </Button>
+        </div>
+        {(form.holidays || []).length > 0 && (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {form.holidays.map((h, i) => (
+              <span key={`${h.date}-${i}`} className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-800">
+                {h.date} · {h.name}
+                <button type="button" onClick={() => setForm((f) => ({ ...f, holidays: f.holidays.filter((_, idx) => idx !== i) }))} className="hover:text-red-600">
+                  <Trash2 size={11} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Input
+          label="Shop Wi-Fi Public IP (optional anti-spoof)"
+          placeholder="e.g. 203.0.113.10"
+          value={form.allowedWifiIp || ''}
+          onChange={(e) => setForm((f) => ({ ...f, allowedWifiIp: e.target.value }))}
+        />
+        <label className="flex items-center gap-2 self-end rounded-lg border border-gray-200 px-3 py-2.5 text-xs">
+          <input
+            type="checkbox"
+            checked={Boolean(form.requireStrictIp)}
+            onChange={(e) => setForm((f) => ({ ...f, requireStrictIp: e.target.checked }))}
+            className="h-4 w-4 accent-teal-700"
+          />
+          <span>Hard-block IP mismatch (OFF recommended for 4G)</span>
+        </label>
+      </div>
+
+      <Button type="submit" isLoading={saving}>
+        <Save size={15} className="mr-1.5" /> Save Attendance Settings
+      </Button>
+    </form>
+  );
+}

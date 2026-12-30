@@ -145,6 +145,7 @@ router.put('/pharmacies/:id', async (req, res, next) => {
         'enableBarcodeScanner',
         'enableRolePreview',
         'enableWhiteLabel',
+        'enableAttendance',
       ];
       pharmacy.features = pharmacy.features || {};
       for (const k of allowedKeys) {

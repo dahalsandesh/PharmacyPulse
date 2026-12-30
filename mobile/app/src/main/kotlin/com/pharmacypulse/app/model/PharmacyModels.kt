@@ -333,3 +333,46 @@ data class AppVersionDto(
   val downloadUrl: String = "",
   val releaseNotes: String = "",
 )
+
+@Serializable
+data class AttendancePunchDto(
+  val at: String = "",
+  val distanceMeters: Double = 0.0,
+  val accuracyMeters: Double = 0.0,
+  val suspiciousFlags: List<String> = emptyList(),
+)
+
+@Serializable
+data class AttendanceRecordDto(
+  @SerialName("_id") val id: String = "",
+  val dateKey: String = "",
+  val status: String = "present",
+  val workedMinutes: Int = 0,
+  val flagged: Boolean = false,
+  val clockIn: AttendancePunchDto? = null,
+  val clockOut: AttendancePunchDto? = null,
+)
+
+@Serializable
+data class AttendanceConfigDto(
+  val enabled: Boolean = false,
+  val officeName: String = "Main Branch",
+  val radiusMeters: Int = 50,
+  val shiftStart: String = "09:00",
+  val shiftEnd: String = "19:00",
+)
+
+@Serializable
+data class AttendanceConfigResponseDto(
+  val config: AttendanceConfigDto = AttendanceConfigDto(),
+  val todayKey: String = "",
+  val todayRecord: AttendanceRecordDto? = null,
+)
+
+@Serializable
+data class AttendancePunchRequestDto(
+  val lat: Double,
+  val lng: Double,
+  val accuracyMeters: Float,
+  val isMock: Boolean = false,
+)

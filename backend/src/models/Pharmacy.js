@@ -69,6 +69,27 @@ const pharmacySchema = new Schema({
     enableRolePreview: { type: Boolean, default: true },
     // Off by default: only premium/white-label tenants may override platform logo/colors
     enableWhiteLabel: { type: Boolean, default: false },
+    enableAttendance: { type: Boolean, default: false },
+  },
+  attendanceSettings: {
+    officeName: { type: String, default: 'Main Branch', trim: true, maxlength: 80 },
+    latitude: { type: Number, default: null },
+    longitude: { type: Number, default: null },
+    radiusMeters: { type: Number, default: 50, min: 20, max: 500 },
+    maxAccuracyMeters: { type: Number, default: 120, min: 30, max: 500 },
+    shiftStart: { type: String, default: '09:00', trim: true },
+    shiftEnd: { type: String, default: '19:00', trim: true },
+    graceMinutes: { type: Number, default: 15, min: 0, max: 120 },
+    weeklyOffDays: { type: [Number], default: [6] }, // 6 = Saturday (Nepal)
+    holidays: {
+      type: [{
+        date: { type: String, required: true }, // YYYY-MM-DD
+        name: { type: String, required: true, trim: true, maxlength: 80 },
+      }],
+      default: [],
+    },
+    allowedWifiIp: { type: String, default: '', trim: true, maxlength: 64 },
+    requireStrictIp: { type: Boolean, default: false },
   },
   // Admin's personal simple-mode visibility preferences (subset of SuperAdmin entitlements)
   uiPreferences: {

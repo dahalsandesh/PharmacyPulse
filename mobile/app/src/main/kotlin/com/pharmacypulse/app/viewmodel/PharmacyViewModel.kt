@@ -41,6 +41,7 @@ data class AppUiState(
   val pendingQrAmount: Double? = null,
   val appUpdate: AppVersionDto? = null,
   val updateDismissed: Boolean = false,
+  val attendance: AttendanceConfigResponseDto? = null,
 )
 
 class PharmacyViewModel(application: Application) : AndroidViewModel(application) {
@@ -74,6 +75,26 @@ class PharmacyViewModel(application: Application) : AndroidViewModel(application
   }
 
   fun dismissAppUpdate() = _state.update { it.copy(updateDismissed = true) }
+
+  fun submitAttendance(isClockIn: Boolean, lat: Double, lng: Double, accuracyMeters: Float, isMock: Boolean) {
+    viewModelScope.launch {
+      _state.update { it.copy(busy = true, error = null) }
+      val req = AttendancePunchRequestDto(lat, lng, accuracyMeters, isMock)
+      runCatching {
+        if (isClockIn) api.attendanceClockIn(req) else api.attendanceClockOut(req)
+      }.onSuccess { rec ->
+        _state.update {
+          it.copy(
+            busy = false,
+            message = if (isClockIn) "Clocked in (${rec.status})" else "Clocked out (${rec.workedMinutes}m worked)",
+          )
+        }
+        refreshAll()
+      }.onFailure { handleApiError(it) }
+    }
+  }
+
+  fun showErrorMessage(msg: String) = _state.update { it.copy(error = msg) }
 
   private fun checkForAppUpdate() {
     viewModelScope.launch {
@@ -143,6 +164,7 @@ class PharmacyViewModel(application: Application) : AndroidViewModel(application
         val sales = runCatching { api.listSales() }.getOrDefault(_state.value.sales)
         val suppliers = runCatching { api.listSuppliers() }.getOrDefault(_state.value.suppliers)
         val batches = runCatching { api.listExpiringBatches(120) }.getOrDefault(_state.value.expiringBatches)
+        val attendance = runCatching { api.getAttendanceConfig() }.getOrNull()
         _state.update {
           it.copy(
             busy = false,
@@ -154,6 +176,7 @@ class PharmacyViewModel(application: Application) : AndroidViewModel(application
             suppliers = suppliers,
             expiringBatches = batches,
             dashboard = dashboard,
+            attendance = attendance ?: it.attendance,
           )
         }
       }.onFailure { err ->

@@ -18,7 +18,8 @@ import {
   RotateCcw,
   Undo2,
   Palette,
-  ShieldCheck
+  ShieldCheck,
+  MapPin,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -63,6 +64,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
     { name: 'Sales Return', path: '/sales/return', icon: RotateCcw },
     { name: 'Medicines', path: '/medicines', icon: Pill },
     ...(ef.udharo !== false ? [{ name: 'Customers (Udharo)', path: '/customers', icon: Users }] : []),
+    ...(ef.attendance ? [{ name: 'Attendance', path: '/attendance', icon: MapPin }] : []),
     ...(showManagerMenus ? [
       { name: 'Suppliers', path: '/suppliers', icon: Store },
       { name: 'Purchases', path: '/purchases', icon: PackageSearch },

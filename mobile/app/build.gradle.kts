@@ -31,7 +31,7 @@ val hasReleaseSigning =
 
 val defaultApiUrl = (project.findProperty("PHARMACYPULSE_API_URL") as? String)?.takeIf { it.isNotBlank() }
   ?: System.getenv("PHARMACYPULSE_API_URL")?.takeIf { it.isNotBlank() }
-  ?: "https://pharmacypulse.vercel.app/api"
+  ?: "https://pharmacypulse-api.onrender.com/api"
 
 android {
   namespace = "com.pharmacypulse.app"

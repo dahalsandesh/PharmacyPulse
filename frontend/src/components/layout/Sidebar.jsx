@@ -16,7 +16,8 @@ import {
   PackageSearch,
   RotateCcw,
   Undo2,
-  Palette
+  Palette,
+  MapPin
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useBranding } from '@/utils/branding';
@@ -43,6 +44,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
     { name: 'Users', path: '/admin/users', icon: Users },
   ] : [
     { name: 'Dashboard', path: '/', icon: Home, end: true },
+    { name: 'Attendance', path: '/attendance', icon: MapPin },
     { name: 'Medicines', path: '/medicines', icon: Pill },
     { name: 'Suppliers', path: '/suppliers', icon: Store },
     { name: 'Purchases', path: '/purchases', icon: PackageSearch },

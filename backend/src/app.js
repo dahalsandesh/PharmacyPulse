@@ -39,6 +39,7 @@ app.use('/api/activity', require('./routes/activity'));
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/branding', require('./routes/branding'));
 app.use('/api/staff', require('./routes/staff'));
+app.use('/api/attendance', require('./routes/attendance'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/medicines', require('./routes/medicines'));
 app.use('/api/stock', require('./routes/stock'));

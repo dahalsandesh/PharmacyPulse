@@ -22,6 +22,7 @@ const pharmacySchema = new Schema({
     primary: { type: String, match: /^#[0-9a-fA-F]{6}$/ },
     sidebar: { type: String, match: /^#[0-9a-fA-F]{6}$/ },
   },
+  location: { lat: Number, lng: Number },
   lastExpiryCheck: { type: Date },
   lastLowStockCheck: { type: Date },
   isActive: { type: Boolean, default: true },

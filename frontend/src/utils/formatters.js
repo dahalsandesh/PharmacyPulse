@@ -9,7 +9,12 @@ export const formatNPR = (amount) => {
 
 const _formatDateBase = (date, formatStr) => {
   if (!date) return '—';
-  const dp = new Date(date);
+  // Parse bare YYYY-MM-DD strings at local noon so timezone offsets never shift AD/BS day
+  const normalized = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? `${date}T12:00:00`
+    : date;
+  const dp = new Date(normalized);
+  if (Number.isNaN(dp.getTime())) return String(date);
   const sys = useSettingsStore.getState().dateSystem;
   
   if (sys === 'BS') {

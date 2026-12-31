@@ -4,7 +4,7 @@ import { Calculator, CheckCircle2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import dayjs from 'dayjs';
 import api from '@/services/api';
-import { formatNPR, formatDateTime } from '@/utils/formatters';
+import { formatNPR, formatDate, formatDateTime } from '@/utils/formatters';
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { Button } from '@/components/ui/Button';
@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/Input';
 export default function ShiftClose() {
   const { user } = useAuthStore();
   const viewAsRole = useSettingsStore((s) => s.viewAsRole);
+  const dateSystem = useSettingsStore((s) => s.dateSystem); // re-render immediately on AD/BS toggle
   const queryClient = useQueryClient();
 
   const effectiveRole =
@@ -190,7 +191,7 @@ export default function ShiftClose() {
                   return (
                     <tr key={h._id} className={`border-b border-gray-50 ${short ? 'bg-red-50/40' : over ? 'bg-amber-50/40' : ''}`}>
                       <td className="px-5 py-2.5">
-                        <div className="font-mono text-xs font-semibold">{h.dateKey} · {h.shiftLabel}</div>
+                        <div className="text-xs font-semibold" data-cal={dateSystem}>{formatDate(h.dateKey)} · {h.shiftLabel}</div>
                         <div className="text-[11px] text-gray-500">{formatDateTime(h.createdAt)}</div>
                       </td>
                       <td className="px-4 py-2.5 text-xs">{h.closedBy?.name || '—'}</td>

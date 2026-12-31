@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { formatDate } from '@/utils/formatters';
 import { t } from '@/utils/i18n';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -150,6 +151,7 @@ function getBrowserLocation({ targetAccuracy = 30, maxWaitMs = 12000 } = {}) {
 export default function Attendance() {
   const { user } = useAuthStore();
   const viewAsRole = useSettingsStore((s) => s.viewAsRole);
+  const dateSystem = useSettingsStore((s) => s.dateSystem); // re-render immediately on AD/BS toggle
   const queryClient = useQueryClient();
 
   const effectiveRole =
@@ -385,7 +387,7 @@ export default function Attendance() {
                     <tr><td colSpan={6} className="py-10 text-center text-xs text-gray-500">No attendance logged for {month}.</td></tr>
                   ) : myRecords.map((r) => (
                     <tr key={r._id} className={`border-b border-gray-50 ${r.flagged ? 'bg-red-50/40' : r.status === 'late' ? 'bg-amber-50/30' : ''}`}>
-                      <td className="px-5 py-2.5 font-mono text-xs font-medium">{r.dateKey}</td>
+                      <td className="px-5 py-2.5 text-xs font-medium whitespace-nowrap" data-cal={dateSystem}>{formatDate(r.dateKey)}</td>
                       <td className="px-4 py-2.5 text-xs text-gray-600">{r.shiftName || 'Flexible'}</td>
                       <td className="px-4 py-2.5 text-xs">{r.clockIn ? dayjs(r.clockIn.at).format('hh:mm A') : '—'}</td>
                       <td className="px-4 py-2.5 text-xs">{r.clockOut ? dayjs(r.clockOut.at).format('hh:mm A') : '—'}</td>
@@ -436,7 +438,7 @@ export default function Attendance() {
                       <div className="font-semibold text-gray-900">{r.userId?.name || '—'}</div>
                       <div className="text-[11px] capitalize text-gray-500">{r.userId?.role === 'staff' ? 'Pharmacist / Staff' : r.userId?.role} · {r.shiftName || 'Flexible'}</div>
                     </td>
-                    <td className="px-4 py-2.5 font-mono text-xs">{r.dateKey}</td>
+                    <td className="px-4 py-2.5 text-xs whitespace-nowrap">{formatDate(r.dateKey)}</td>
                     <td className="px-4 py-2.5 text-xs">
                       {r.clockIn ? `${dayjs(r.clockIn.at).format('hh:mm A')} · ${r.clockIn.distanceMeters}m` : '—'}
                     </td>
@@ -731,7 +733,7 @@ function AttendanceSettingsForm({ initial, onSaved }) {
           <div className="flex flex-wrap gap-1.5 pt-1">
             {form.holidays.map((h, i) => (
               <span key={`${h.date}-${i}`} className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-800">
-                {h.date} · {h.name}
+                {formatDate(h.date)} · {h.name}
                 <button type="button" onClick={() => setForm((f) => ({ ...f, holidays: f.holidays.filter((_, idx) => idx !== i) }))} className="hover:text-red-600">
                   <Trash2 size={11} />
                 </button>

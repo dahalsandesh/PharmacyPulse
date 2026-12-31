@@ -43,6 +43,13 @@ describe('GPS attendance geofencing, anti-spoof checks, IP soft flag & tenant is
       },
     });
 
+    // Reject missing/null coords (Number(null) === 0 bug regression guard)
+    const nullRes = await api()
+      .post('/api/attendance/clock-in')
+      .set('Authorization', authHeader)
+      .send({ lat: null, lng: null, accuracyMeters: 10 });
+    expect(nullRes.status).toBe(400);
+
     // Reject mock GPS spoof
     const mockRes = await api()
       .post('/api/attendance/clock-in')

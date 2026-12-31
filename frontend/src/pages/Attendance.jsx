@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Clock, MapPin, Navigation, Plus, Save, Trash2 } from 'lucide-react';
+import { AlertTriangle, Clock, MapPin, Navigation, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import dayjs from 'dayjs';
 import api from '@/services/api';
@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { t } from '@/utils/i18n';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -26,10 +27,58 @@ function fmtMinutes(min = 0) {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
+function clientDistanceMeters(lat1, lng1, lat2, lng2) {
+  const rad = (d) => (d * Math.PI) / 180;
+  const a =
+    Math.sin(rad(lat2 - lat1) / 2) ** 2 +
+    Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lng2 - lng1) / 2) ** 2;
+  return Math.round(2 * 6371000 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a))));
+}
+
+// Live watcher inspired by PR #2 — guides staff in real time; server still enforces the real check.
+function useLiveLocation(enabled) {
+  const [state, setState] = useState({ pos: null, error: null });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    if (!window.isSecureContext || !navigator.geolocation) {
+      setState({ pos: null, error: 'Location needs a secure (HTTPS) connection and a supported browser.' });
+      return undefined;
+    }
+    setState((prev) => ({ pos: prev.pos, error: null }));
+    const id = navigator.geolocation.watchPosition(
+      (p) => {
+        setState({
+          pos: {
+            lat: p.coords.latitude,
+            lng: p.coords.longitude,
+            accuracyMeters: Math.round(p.coords.accuracy || 0),
+          },
+          error: null,
+        });
+      },
+      (err) => {
+        setState({
+          pos: null,
+          error:
+            err.code === 1
+              ? 'Location permission is blocked. Allow precise location in browser settings.'
+              : 'Could not read GPS location. Move closer to a window or retry.',
+        });
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
+    );
+    return () => navigator.geolocation.clearWatch(id);
+  }, [enabled, attempt]);
+
+  return { ...state, retry: () => setAttempt((n) => n + 1) };
+}
+
 function getBrowserLocation({ targetAccuracy = 30, maxWaitMs = 12000 } = {}) {
   return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) {
-      reject(new Error('Geolocation is not supported by this browser.'));
+    if (!window.isSecureContext || !navigator.geolocation) {
+      reject(new Error('Location needs a secure (HTTPS) connection and a supported browser.'));
       return;
     }
 
@@ -142,11 +191,22 @@ export default function Attendance() {
   const mySummary = myRes?.summary || { daysWorked: 0, lateDays: 0, totalMinutes: 0 };
   const teamRecords = Array.isArray(teamRes) ? teamRes : [];
 
+  const live = useLiveLocation(Boolean(config?.enabled && tab === 'clock'));
+  const hasSite = typeof config?.latitude === 'number' && typeof config?.longitude === 'number';
+  const liveDistance = hasSite && live.pos
+    ? clientDistanceMeters(config.latitude, config.longitude, live.pos.lat, live.pos.lng)
+    : null;
+  const maxAcc = Number(config?.maxAccuracyMeters) || 120;
+  const radius = Number(config?.radiusMeters) || 50;
+  const liveCoarse = Boolean(live.pos && live.pos.accuracyMeters > maxAcc);
+  const liveInRange = liveDistance !== null && !liveCoarse && liveDistance <= radius;
+
   const handlePunch = async (type) => {
     try {
       setPunching(true);
-      const maxAcc = Number(config?.maxAccuracyMeters) || 120;
-      const loc = await getBrowserLocation({ targetAccuracy: Math.min(40, maxAcc), maxWaitMs: 12000 });
+      const loc = liveInRange && live.pos
+        ? live.pos
+        : await getBrowserLocation({ targetAccuracy: Math.min(40, maxAcc), maxWaitMs: 12000 });
       await api.post(`/attendance/${type}`, { ...loc, isMock: false });
       toast.success(type === 'clock-in' ? 'Clocked in successfully' : 'Clocked out successfully');
       queryClient.invalidateQueries({ queryKey: ['attendanceConfig'] });
@@ -209,44 +269,80 @@ export default function Attendance() {
       {tab === 'clock' && (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-medstore-border bg-white p-5 card-shadow">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-display text-base font-bold text-gray-900">{config.officeName}</span>
-                {dayInfo.label && (
-                  <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
-                    {dayInfo.label}
+            <div className="flex items-center gap-4">
+              {hasSite && (
+                <div
+                  className={`flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-full border-4 text-center transition ${
+                    liveInRange
+                      ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
+                      : liveDistance !== null
+                        ? 'border-amber-400 bg-amber-50 text-amber-800'
+                        : 'border-dashed border-gray-300 bg-gray-50 text-gray-500'
+                  }`}
+                >
+                  <span className="text-base font-bold leading-none tabular-nums">
+                    {liveDistance === null ? '—' : liveDistance < 1000 ? `${liveDistance}m` : `${(liveDistance / 1000).toFixed(1)}km`}
                   </span>
-                )}
-              </div>
-              <div className="text-xs text-gray-500">
-                {assignedShift?.isFlexible || config.shiftMode === 'flexible'
-                  ? `Flexible / Open hours · Radius ${config.radiusMeters}m`
-                  : `${assignedShift?.name || `${config.shiftStart}–${config.shiftEnd}`} · Grace ${assignedShift?.graceMinutes ?? config.graceMinutes}m · Radius ${config.radiusMeters}m`}
-              </div>
-              {todayRecord?.clockIn && (
-                <div className="flex flex-wrap items-center gap-3 pt-1 text-xs font-medium text-gray-700">
-                  <span className="inline-flex items-center gap-1">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                    In: {dayjs(todayRecord.clockIn.at).format('hh:mm A')} ({todayRecord.clockIn.distanceMeters}m)
-                  </span>
-                  {todayRecord.clockOut && (
-                    <span className="inline-flex items-center gap-1">
-                      <span className="h-2 w-2 rounded-full bg-blue-500" />
-                      Out: {dayjs(todayRecord.clockOut.at).format('hh:mm A')} · {fmtMinutes(todayRecord.workedMinutes)}
+                  <span className="mt-0.5 text-[10px] opacity-80">/{radius}m</span>
+                </div>
+              )}
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-display text-base font-bold text-gray-900">{config.officeName}</span>
+                  {dayInfo.label && (
+                    <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                      {dayInfo.label}
                     </span>
                   )}
                 </div>
-              )}
+                <div className="text-xs text-gray-500">
+                  {assignedShift?.isFlexible || config.shiftMode === 'flexible'
+                    ? `Flexible / Open hours · Radius ${config.radiusMeters}m`
+                    : `${assignedShift?.name || `${config.shiftStart}–${config.shiftEnd}`} · Grace ${assignedShift?.graceMinutes ?? config.graceMinutes}m · Radius ${config.radiusMeters}m`}
+                </div>
+                <div className="text-[11px] text-gray-600" role="status">
+                  {!hasSite
+                    ? 'Office GPS location not configured yet.'
+                    : live.error
+                      ? live.error
+                      : !live.pos
+                        ? 'Finding your live GPS location…'
+                        : liveCoarse
+                          ? `GPS accuracy ±${live.pos.accuracyMeters}m (need ≤${maxAcc}m). Move near a window.`
+                          : liveInRange
+                            ? `Inside range (±${live.pos.accuracyMeters}m) — ready to punch.`
+                            : `Outside range by ${liveDistance - radius}m (±${live.pos.accuracyMeters}m).`}
+                </div>
+                {todayRecord?.clockIn && (
+                  <div className="flex flex-wrap items-center gap-3 pt-1 text-xs font-medium text-gray-700">
+                    <span className="inline-flex items-center gap-1">
+                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                      In: {dayjs(todayRecord.clockIn.at).format('hh:mm A')} ({todayRecord.clockIn.distanceMeters}m)
+                    </span>
+                    {todayRecord.clockOut && (
+                      <span className="inline-flex items-center gap-1">
+                        <span className="h-2 w-2 rounded-full bg-blue-500" />
+                        Out: {dayjs(todayRecord.clockOut.at).format('hh:mm A')} · {fmtMinutes(todayRecord.workedMinutes)}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {live.error && (
+                <Button variant="outline" size="sm" onClick={live.retry}>
+                  <RefreshCw size={13} className="mr-1" /> Retry GPS
+                </Button>
+              )}
               {!todayRecord?.clockIn ? (
                 <Button isLoading={punching} onClick={() => handlePunch('clock-in')}>
-                  <Clock size={15} className="mr-1.5" /> Clock In
+                  <Clock size={15} className="mr-1.5" /> {t('Clock in')}
                 </Button>
               ) : !todayRecord?.clockOut ? (
                 <Button variant="outline" isLoading={punching} onClick={() => handlePunch('clock-out')}>
-                  <Clock size={15} className="mr-1.5" /> Clock Out
+                  <Clock size={15} className="mr-1.5" /> {t('Clock out')}
                 </Button>
               ) : (
                 <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">

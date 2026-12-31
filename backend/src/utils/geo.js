@@ -27,6 +27,9 @@ function haversineMeters(lat1, lng1, lat2, lng2) {
 }
 
 function isValidCoord(lat, lng) {
+  if (lat === null || lat === undefined || lat === '' || lng === null || lng === undefined || lng === '') {
+    return false;
+  }
   const la = Number(lat);
   const ln = Number(lng);
   return (
